@@ -2,4 +2,4 @@
 *.png binary
 *.gif binary
 *.zst binary
-*.rbxlx -text
+*.rbxlx binary
