@@ -384,11 +384,20 @@ end
 local reduceConnection=game:GetService('GuiService'):GetPropertyChangedSignal('ReducedMotionEnabled'):Connect(finishIfReduced)
 _gui.Destroying:Once(function() reduceConnection:Disconnect() end)
 
+local function refreshMotionSettings()
+	local percent = math.round(speed * 100)
+	for _, w in ipairs(_windows) do
+		if w.motionToggle and w.motionToggle:Get() ~= motionEnabled then w.motionToggle:Set(motionEnabled) end
+		if w.speedSlider and w.speedSlider:Get() ~= percent then w.speedSlider:Set(percent) end
+	end
+end
+
 function Lib:SetMotion(enabled, rate, style, options)
 	motionEnabled, speed, motionStyle = enabled ~= false, math.clamp(tonumber(rate) or 1,0.5,2), style or 'Smooth'
 	options=options or {}
 	for key,ms in {Fast=120,Base=220,Slow=350} do durations[key]=math.clamp(tonumber(options[key..'Duration']) or ms,0,1000)/1000 end
 	standardCurve,softCurve=curveFor(options.StandardEasing),curveFor(options.SoftEasing)
+	refreshMotionSettings()
 	finishIfReduced()
 end
 
@@ -2863,18 +2872,20 @@ local function orbitFlight(anchor, title, hide)
 	return flight
 end
 
-local function addSettings(window)
+local function addSettings(window, winData)
 	local panel = window:CreateFolder('Settings', 'gear', true)
 	local caption = panel.Footer.Profile
 	caption.Text, caption.TextColor3, caption.Font = 'Settings', T.TEXT, Enum.Font.GothamMedium
 	_fixedText(caption, 13)
 	panel.Theme = panel:ThemePicker('Theme', 'palette')
-	panel:Toggle('Animations', motionEnabled, function(enabled)
+	winData.motionToggle = panel:Toggle('Animations', motionEnabled, function(enabled)
 		motionEnabled = enabled
+		refreshMotionSettings()
 		finishIfReduced()
 	end)
-	panel:Slider('Animation speed (%)', 50, 200, math.round(speed * 100), function(percent)
+	winData.speedSlider = panel:Slider('Animation speed (%)', 50, 200, math.round(speed * 100), function(percent)
 		speed = percent / 100
+		refreshMotionSettings()
 	end)
 	panel:Dropdown('Navigation', {'Left', 'Right', 'Top', 'Bottom'}, function(position)
 		window:SetNavbarPosition(position)
@@ -5301,7 +5312,7 @@ function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, i
 		return Folder
 	end
 
-	if withSettings then Win.Settings = addSettings(Win) end
+	if withSettings then Win.Settings = addSettings(Win, winData) end
 	updateCanvas()
 	return Win
 end
