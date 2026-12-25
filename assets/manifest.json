@@ -1,6 +1,7 @@
 {
   "library": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/Arod.luau",
   "examples": {
+    "Library": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/examples/Library.luau",
     "Modern": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/examples/Modern.client.luau",
     "Minimize": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/examples/Minimize.client.luau"
   },

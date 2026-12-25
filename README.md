@@ -3,12 +3,33 @@
 One client-side Luau library with two window layouts. **Modern** uses a resizable window with sidebar navigation. **Minimize** uses a compact window that sizes itself to the controls.
 
 - [Raw library](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/Arod.luau)
+- [One-URL example with optional Settings](examples/Library.luau)
 - [Modern example](examples/Modern.client.luau) · [Minimize example](examples/Minimize.client.luau)
 - [Download Arod for Real](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/ArodReal.luau)
 - [Download the full Arod editor for Roblox Studio](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/ArodEditor.rbxlx)
 - [Image and icon manifest](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/manifest.json)
 
-## Open in Real
+## Start a window from one URL
+
+In Real, paste this example to build your own window. The URL pins the library to a specific commit. Only run remote code you trust. In Roblox Studio, use [the ModuleScript setup](#use-the-standalone-library-in-studio) and keep the same window code.
+
+```luau
+local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/c830de0a6661bcb5b7cfc0375378c1ec49919438/Arod.luau')))()
+local Window = Library:CreateWindow({Title = 'Arod', Icon = 'orbit', Settings = true})
+local Main = Window:CreateFolder('Main', 'house')
+
+Main:Button('Show notification', function()
+    Library:Notify({Title = 'Arod', Content = 'Your button works.', Icon = 'check'})
+end)
+
+Library:Start()
+```
+
+`Library:CreateWindow({Title = 'My window'})` starts with an empty Modern window. Set `Settings = true` to add a gear at the bottom of the sidebar. It opens the theme picker, animation switch, speed slider and navigation position. Theme and animation controls affect all windows in the same library instance. Navigation position applies to the current window. Set `Settings = false` or omit it to hide the gear.
+
+The library loads without a key prompt or sample tabs. Add your own controls, then call `Library:Start()`. The positional forms `Library:CreateWindow('My window', 'Modern', 'orbit')` and `Library:CreateWindow('My window', 'Minimize', 'orbit')` still work.
+
+## Open the full editor in Real
 
 Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`, then enter the key. The single file contains all client code. On first use it downloads the four artwork files from this repository, verifies their SHA-256 checksums, and caches them in `Arod/media` in the Real workspace.
 
@@ -35,7 +56,7 @@ For an older combined export, paste the original JSON into **JSON Editor → Imp
 
 ### Animated backgrounds
 
-In **Appearance → Background**, select **+**, paste a direct link such as the [lantern GIF](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns-Wallpaper.gif) or [Ember PNG](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png), and choose **Use URL**. Arod recognizes the file type on either tab. For a Roblox ID or Roblox asset link, pick **Image** or **Video** first.
+In **Appearance → Background**, select **+**, paste a direct link such as the [lantern GIF](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Lanterns-Wallpaper.gif) or [Ember PNG](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Ember.png), and choose **Use URL**. Arod recognizes the file type on either tab. For a Roblox ID or Roblox asset link, pick **Image** or **Video** first.
 
 Animated previews play in the list, including when another wallpaper is selected. Offscreen previews pause. The selected GIF or converted video stays synchronized with the wallpaper. Enable **Animations** and turn off reduced motion to see movement.
 
@@ -91,14 +112,16 @@ end)
 
 `toggle:Get()` returns the current boolean. `toggle:Set(true)` updates the switch silently. `section:SetCollapsed(true)` folds the rows and `section:SetCollapsed(false)` opens them. Switch values survive folding. Controls added directly to the window stay outside the section.
 
-## Artwork
+## Images and settings
+
+The editor reads its artwork from [assets/images](assets/images/) and bundles its appearance and launcher modules from [assets/settings](assets/settings/). Files at the original `assets/<filename>` URLs remain available for saved themes. Personal configs and themes stay in your local workspace.
 
 | File | Used for |
 | --- | --- |
-| [Ember.png](assets/Ember.png) | 384×264 key prompt and still background |
-| [Lanterns-Wallpaper.gif](assets/Lanterns-Wallpaper.gif) | 400×248 wallpaper, 50 frames |
-| [Lanterns.gif](assets/Lanterns.gif) | 96×60 launcher, 50 frames |
-| [ThemeBanners.png](assets/ThemeBanners.png) | 19 theme banners, each 180×60 |
+| [Ember.png](assets/images/Ember.png) | 384×264 key prompt and still background |
+| [Lanterns-Wallpaper.gif](assets/images/Lanterns-Wallpaper.gif) | 400×248 wallpaper, 50 frames |
+| [Lanterns.gif](assets/images/Lanterns.gif) | 96×60 launcher, 50 frames |
+| [ThemeBanners.png](assets/images/ThemeBanners.png) | 19 theme banners, each 180×60 |
 
 The manifest includes direct download URLs, file sizes and SHA-256 checksums. Platform icons and cursors keep their Roblox asset IDs. Other icons are drawn in Luau. Theme names and logos belong to their respective owners.
 
@@ -106,7 +129,7 @@ The Studio demo embeds both GIFs and the PNGs, so it can start with HTTP disable
 
 ## Build and verify
 
-The prebuilt `.rbxlx` works without Python. To rebuild it from the [editor sources](editor/) use Python 3.14+ and Pillow:
+The prebuilt `.rbxlx` works without Python. To rebuild from the [editor](editor/) and [settings](assets/settings/) sources, use Python 3.14+ and Pillow:
 
 ```sh
 python build_editor.py MyArod.rbxlx
@@ -116,3 +139,5 @@ python -m unittest discover -s tests -v
 ```
 
 The first command uses the checked-in images. The second downloads the four assets, checks their sizes and hashes, and uses the same local Luau source. The third bundles the client modules for Real. Use a new output filename for each build. The tests compare the distributed scripts to the source and check every Studio wallpaper frame and its timing. [RealTests.luau](tests/RealTests.luau) checks the unlocked Real editor, including the 19 gallery images.
+
+Pass a fresh copy of the library to [LibraryTests.luau](tests/LibraryTests.luau) to test startup, both Settings modes, theme changes and the positional API.
