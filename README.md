@@ -14,9 +14,9 @@ Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`,
 
 **User Info → Profile** shows the account age in days, an estimated join date in UTC, and the executor name and version. Scroll down to **HWID**. **Show** reveals the hardware ID until you hide it, leave the profile, close the window or switch apps. **Copy** writes it to the system clipboard without revealing it. Arod keeps it out of saved settings and network requests. Clipboard history may retain a copy.
 
-**Copy username**, **Copy ID**, **Copy JSON** and the copy buttons in the settings reference use `setclipboard`. Saved and exported files can contain media links, including query strings. Remove private links before sharing a file.
+**Copy username**, **Copy ID** and **Copy JSON** use `setclipboard`. Saved and exported files can contain media links, including query strings. Remove private links before sharing a file.
 
-Use the arrow next to **Close** to shrink the Modern window to a 27 px title bar. Drag the bar to move it. Click the same arrow to restore your previous window size. Click **General** on Main or a section heading in **Appearance** to fold its controls. Search opens the section containing the result. Hover over **Notifications** to try the tooltip.
+Use the arrow next to **Close** to shrink the Modern window to a 27 px bar with your icon and title. Drag the bar to move it. Click the same arrow to restore your previous window size. Click **General** on Main or a section heading in **Appearance** to fold its controls. Search opens the section containing the result. Hover over **Notifications** to try the tooltip.
 
 ### Controls and themes
 

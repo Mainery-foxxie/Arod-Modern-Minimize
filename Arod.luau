@@ -2973,9 +2973,15 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	titleLbl.Parent           = titleBar
 	-- the title cannot make its bar taller: it takes the biggest size that fits on one line, then two smaller lines
 	local function fitTitle(w: number)
-		if modern and titleBar.Size.Y.Offset==compactH then
-			if titleGraphic then titleGraphic.Visible=false end
-			titleLbl.Position,titleLbl.Size=UDim2.fromOffset(12,2),UDim2.new(1,-44,1,-4)
+		local small=modern and titleBar.Size.Y.Offset==compactH
+		if modern and titleGraphic then
+			local image=titleGraphic:IsA('ImageLabel')
+			local x=if small then (image and 6 or 7) else (image and 14 or 16)
+			titleGraphic.Position=UDim2.new(0,x,.5,image and -10 or -9)
+		end
+		if small then
+			local left=titleGraphic and 29 or 12
+			titleLbl.Position,titleLbl.Size=UDim2.fromOffset(left,2),UDim2.new(1,-left-28,1,-4)
 			return
 		end
 		titleLbl.Position = UDim2.new(0,titleTextX,0,2)
@@ -3124,7 +3130,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	end)
 	colBtn.MouseLeave:Connect(function()
 		twFast(colBtn, { BackgroundColor3 = T.SURFACE2 })
-		if colImage then twFast(colImage, { ImageColor3 = T.TEXT_DIM }) end
+		if colImage then twFast(colImage, { ImageColor3 = modern and collapsed and T.TEXT or T.TEXT_DIM }) end
 	end)
 
 	local scroll: ScrollingFrame = Instance.new("ScrollingFrame")
@@ -3158,11 +3164,12 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	end
 	local function compactTitle(small)
 		titleBar.Size=UDim2.new(1,0,0,small and compactH or titleH)
+		titleBar.BackgroundTransparency=small and .35 or 1
 		closeBtn.Visible=not small
-		if titleGraphic then titleGraphic.Visible=not small end
 		colBtn.Size=small and UDim2.fromOffset(25,25) or UDim2.fromOffset(32,32)
-		colBtn.Position=UDim2.new(1,small and -4 or -46,.5,0)
-		colBtn.BackgroundTransparency=small and 1 or 0
+		colBtn.Position=UDim2.new(1,small and -2 or -46,.5,0)
+		colBtn.BackgroundTransparency=small and .16 or 0
+		colImage.ImageColor3=small and T.TEXT or T.TEXT_DIM
 		fitTitle(winData.w)
 	end
 	-- as tall as the content, but never off the bottom of the screen (the content scrolls inside)

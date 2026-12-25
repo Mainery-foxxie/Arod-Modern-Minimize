@@ -122,14 +122,6 @@ local preferenceKeys={'MusicSource','MusicTrack','MusicLibrary','MusicVolume','M
 local function variableName(key)
     return '--'..(key=='TEXT' and 'fg' or key:gsub('(%l)(%u)','%1-%2'):gsub('_','-'):lower())
 end
-local function unitOf(key)
-    if key:match('Duration$') then return 'ms' end
-    if key=='AnimationSpeed' then return '×' end
-    if key=='IconColorShift' then return '°' end
-    if key=='BackgroundZoom' or key=='BackgroundX' or key=='BackgroundY' or key=='MusicVolume' then return '%' end
-    if key:match('Opacity$') or key:match('Transparency$') or key=='BackgroundStrength' or key=='BackgroundSaturation' then return '%' end
-    return 'px'
-end
 local function mediaSource(ui,key,value)
     if key=='ReopenImage' then return Gif.source(value) or ui.MediaId(value,'Image') or ui.MediaId(value,'GIF') end
     if key=='Image' then return ui.MediaId(value,'Image') or ui.MediaId(value,'GIF') end
@@ -339,7 +331,7 @@ local function dialog(frame,ui,name,caption,width,height)
     round(panel,14); outline(panel,lineColor)
     local shadow=Instance.new('UIShadow',panel)
     shadow.Offset,shadow.BlurRadius,shadow.Transparency=offset(0,10),UDim.new(0,24),.55
-    local logo=glyph(ui,panel,name=='ThemeEditor' and 'palette' or 'book',16,highlight)
+    local logo=glyph(ui,panel,'palette',16,highlight)
     logo.Position=offset(16,14)
     local title=text(panel,'Heading',caption,offset(44,0),UDim2.new(1,-100,0,46),ink,16,true)
     local close=make(panel,'TextButton','Close',UDim2.new(1,-46,0,0),offset(44,44))
@@ -355,197 +347,6 @@ local function dialog(frame,ui,name,caption,width,height)
     end)
     frame.Destroying:Once(function() overlay:Destroy() end)
     return overlay,panel,list,title
-end
-
-local function reference(frame,ui,root,prefs,show)
-    local overlay,panel,list=dialog(frame,ui,'CustomizationReference','Customization reference',756,548)
-    local categories=make(panel,'ScrollingFrame','Categories',offset(10,58),UDim2.new(0,156,1,-70))
-    categories.CanvasSize,categories.AutomaticCanvasSize=UDim2.new(),Enum.AutomaticSize.Y
-    categories.ScrollBarThickness,categories.ScrollBarImageColor3=3,lineColor
-    local nav=Instance.new('UIListLayout',categories)
-    nav.SortOrder,nav.Padding=Enum.SortOrder.LayoutOrder,UDim.new(0,4)
-    local divider=make(panel,'Frame','Divider',offset(175,46),UDim2.new(0,1,1,-46),lineColor)
-    divider.BackgroundTransparency=.5
-    local search=make(panel,'TextBox','Search',offset(190,58),UDim2.new(1,-350,0,38),card)
-    search.Text,search.PlaceholderText,search.ClearTextOnFocus='','Search settings or variables',false
-    search.Font,search.TextSize,search.TextColor3,search.PlaceholderColor3=Enum.Font.GothamMedium,13,ink,muted
-    search.TextXAlignment,search.ClipsDescendants=Enum.TextXAlignment.Left,true
-    Instance.new('UIPadding',search).PaddingLeft=UDim.new(0,35)
-    glyph(ui,search,'search',-25,muted)
-    round(search,8)
-    local toggle=make(panel,'TextButton','ShowAdvanced',UDim2.new(1,-154,0,55),offset(146,44))
-    local check=make(toggle,'Frame','Box',offset(6,13),offset(18,18),card)
-    round(check,5); outline(check,muted)
-    local tick=ui.Icon(check,'check',0,ink)
-    tick.Visible=false; tick:SetAttribute('KeepColor',true)
-    text(toggle,'Caption','Show advanced',offset(33,0),UDim2.new(1,-34,1,0),ink,12)
-    local info=text(panel,'Hint','',offset(190,98),UDim2.new(1,-202,0,24),muted,12)
-    local function fit()
-        local narrow=panel.AbsoluteSize.X<625
-        local left,top=narrow and 12 or 190,narrow and 104 or 58
-        categories.Position=offset(10,narrow and 51 or 58)
-        categories.Size=narrow and UDim2.new(1,-20,0,48) or UDim2.new(0,156,1,-70)
-        nav.FillDirection=narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
-        categories.AutomaticCanvasSize=narrow and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
-        categories.ScrollingDirection=narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
-        divider.Visible=not narrow
-        search.Position,search.Size=offset(left,top),UDim2.new(1,-left-160,0,38)
-        search.PlaceholderText=narrow and 'Search' or 'Search settings or variables'
-        toggle.Position=UDim2.new(1,-154,0,top-3)
-        info.Position,info.Size=offset(left,top+40),UDim2.new(1,-left-10,0,24)
-        list.Position,list.Size=offset(left,top+66),UDim2.new(1,-left-9,1,-top-74)
-    end
-    panel:GetPropertyChangedSignal('AbsoluteSize'):Connect(fit)
-    fit()
-    local all: {{[string]: any}}={}
-    local function group(name,items,advanced)
-        local section={name=name,items=items,advanced=advanced}
-        table.insert(all,section)
-    end
-    group('Colors',roles)
-    group('Typography',{{'AppFont','App font','The interface font. Code stays monospaced.'}})
-    group('Window',{{'ShowAccountProfile','Account profile visibility','Off when Hide account profile is on. Controls whether the sidebar shows your name and avatar.'},'ShowNavigationArrows',
-        'WindowOpacity','SolidWhenFocused',
-        {'ReopenIconShape','Reopen icon shape','Shape of the floating button shown when you close Arod.'},
-        {'ReopenImage','Reopen image','Roblox image ID or direct Discord, GIPHY, Tenor or Imgur GIF link.'}})
-    group('Cursor',{'CustomCursor','CursorSize','CursorColor','CursorOpacity','CursorEffect','CursorImage','CursorCentered','CursorBlurry'})
-    group('Interface',{'InterfaceGrid','ColorfulIcons','IconColorShift'})
-    group('Layout',{'WindowCornerRadius','WindowBorderThickness','PanelDepth','WindowBorderColor','RainbowBorder',table.unpack(sizing)})
-    group('Motion',timing,true)
-    group('Animations',{'EnableAnimations','AnimationSpeed','AnimationStyle','ButtonSound'})
-    group('Music',{{'MusicSource','Music source','Choose a saved track or add a Roblox audio ID.'},'MusicVolume','MusicOnlyFocused','MusicTitlebarVisualizer'})
-    group('Background',{{'Background','Background','Selecting a theme applies its artwork or color. Choose GIF to bring back the lanterns.'},{'Image','Image ID','Image filtering needs permission to edit the asset.'},{'Video','Video ID','Use a Roblox video uploaded through Asset Manager.'},'PanelOpacity','GuiTransparency','BackgroundStrength','BackgroundBlur','BackgroundSaturation',
-        'BackgroundZoom','BackgroundX','BackgroundY','PauseWhileTyping','PauseWhenUnfocused'})
-    group('Navigation',{'NavbarPosition',{'NavigationStyle','Navigation style','Switch between settings pages with a menu or tabs.'},{'TopBarStyle','Top bar style','Show icons alone or with the page names.'}})
-    local function describe(key,v,def)
-        if key=='PanelDepth' then return math.round(v*100)..'%' end
-        if v=='' then
-            local effective=ui.Colors[inherits[key] or key] or (key=='WindowBorderColor' and ui.Colors.BORDER) or (key=='CursorColor' and white)
-            if effective then return def and 'Theme default' or '#'..effective:ToHex():upper() end
-            return 'None'
-        end
-        if type(v)=='boolean' then return v and 'On' or 'Off' end
-        return type(v)=='number' and tostring(v)..unitOf(key) or v
-    end
-    local function selectable(parent,key,value,i)
-        local left=(i-1)/3
-        local x=12-(i-1)*6
-        text(parent,key..'Label',key,UDim2.new(left,x,0,57),UDim2.new(1/3,-14,0,18),muted,11)
-        local box=make(parent,'TextBox',key,UDim2.new(left,x,0,77),UDim2.new(1/3,-37,0,31),base)
-        box.Text,box.Font,box.TextSize,box.TextColor3=value,Enum.Font.Code,13,ink
-        box.TextEditable,box.ClearTextOnFocus,box.TextXAlignment=false,false,Enum.TextXAlignment.Left
-        box.ClipsDescendants,box.TextTruncate=true,Enum.TextTruncate.AtEnd
-        Instance.new('UIPadding',box).PaddingLeft=UDim.new(0,7)
-        round(box,6)
-        local copy=make(parent,'TextButton','Copy'..key,UDim2.new(left+1/3,x-42,0,77),offset(30,31),base)
-        round(copy,6)
-        local icon=glyph(ui,copy,'copy',6,muted)
-        Instance.new('UIScale',icon).Scale=.8
-        local function selectValue()
-            box.TextTruncate=Enum.TextTruncate.None
-            box.CursorPosition,box.SelectionStart=#box.Text+1,1
-            info.Text=Input.PreferredInput==Enum.PreferredInput.Touch and 'Hold the selection, then tap Copy.' or 'Selected. Press Ctrl+C or Cmd+C to copy.'
-        end
-        copy.Activated:Connect(function()
-            if ui.Copy(box.Text) then info.Text='Copied '..key..'.'; return end
-            box:CaptureFocus(); selectValue()
-        end)
-        box.Focused:Connect(function()
-            task.defer(function() if box:IsFocused() then selectValue() end end)
-        end)
-        box.FocusLost:Connect(function() box.TextTruncate=Enum.TextTruncate.AtEnd end)
-        return box
-    end
-    local selected,filter
-    local icons={All='grid',Colors='palette',Typography='edit',Window='monitor',Cursor='cursor',Layout='settings',Interface='grid',Motion='pulse',Animations='spark',Background='photo',Navigation='configs',Music='music'}
-    local function tab(name)
-        local b=make(categories,'TextButton',name,UDim2.new(),offset(150,42),card)
-        round(b,8)
-        glyph(ui,b,icons[name],11,muted)
-        text(b,'Caption',name=='All' and 'All settings' or name,offset(37,0),UDim2.new(1,-40,1,0),ink,13)
-        b.Activated:Connect(function()
-            selected=name
-            search.Text=''
-            filter()
-        end)
-        return b
-    end
-    tab('All')
-    for _,section in all do section.tab=tab(section.name) end
-    local function build()
-        for _,section in all do
-            section.heading=row(list,'Category',26,'TextLabel')
-            local heading=section.heading
-            heading.TextColor3,heading.TextSize,heading.Font,heading.TextXAlignment=muted,11,Enum.Font.GothamBold,Enum.TextXAlignment.Left
-            section.rows={}
-            for index,item in section.items do
-                local key,caption,desc
-                if type(item)=='table' then key,caption,desc=table.unpack(item) else
-                    key=item
-                    local control=root:FindFirstChild(key,true)
-                    caption,desc=control.Label.Text,control.Description.Text
-                end
-                local variable=variableName(key)
-                local r=row(list,key,120,'Frame',card)
-                r.Size=UDim2.new(1,-8,0,120); round(r,10)
-                local left=12
-                if ui.Colors[key] or inherits[key] or key=='WindowBorderColor' or key=='CursorColor' then
-                    local swatch=make(r,'Frame','Swatch',offset(13,13),offset(30,30),ink)
-                    round(swatch,8); outline(swatch,lineColor)
-                    left=54
-                end
-                text(r,'Title',caption,offset(left,8),UDim2.new(.66,-left,0,20),ink,14,true)
-                local id=text(r,'Key',key,UDim2.new(.66,0,0,8),UDim2.new(.34,-12,0,20),highlight,13)
-                id.Font,id.TextXAlignment=Enum.Font.Code,Enum.TextXAlignment.Right
-                text(r,'Description',desc,offset(left,28),UDim2.new(1,-left-10,0,20),muted,12)
-                selectable(r,'Variable',variable,1)
-                selectable(r,'Current','',2)
-                selectable(r,'Default',describe(key,defaults[key],true),3)
-                local keywords=table.concat({key,caption,desc,variable,section.name},' '):lower()
-                local advanced=section.name=='Colors' and index>9 or section.name=='Layout' and index>5
-                table.insert(section.rows,{card=r,index=keywords,advanced=advanced})
-            end
-        end
-    end
-    filter=function()
-        local query=search.Text:lower()
-        local total=0
-        if not tick.Visible and selected=='Motion' then selected='All' end
-        for _,b in categories:GetChildren() do
-            if not b:IsA('TextButton') then continue end
-            b.BackgroundTransparency=b.Name==selected and 0 or 1
-            b.Caption.TextColor3=b.Name==selected and ink or muted
-            ui.Tint(b.Symbol,b.Name==selected and highlight or muted,true)
-        end
-        for _,section in all do
-            section.tab.Visible=tick.Visible or not section.advanced
-            local count=0
-            for _,data in section.rows do
-                local r=data.card
-                r.Visible=section.tab.Visible and (tick.Visible or not data.advanced) and (selected=='All' or selected==section.name) and data.index:find(query,1,true)~=nil
-                if r.Visible then
-                    count+=1; r.Current.Text=describe(r.Name,prefs()[r.Name])
-                    if r:FindFirstChild('Swatch') then r.Swatch.BackgroundColor3=Color3.fromHex(r.Current.Text:sub(2)) end
-                end
-            end
-            section.heading.Visible=count>0
-            section.heading.Text=section.name:upper()..'   '..count
-            total+=count
-        end
-        list.CanvasPosition=Vector2.zero
-        info.Text=total==0 and 'No matches. Try Show advanced.' or total..(total==1 and ' setting' or ' settings')..'   ·   Select a value to copy it.'
-    end
-    search:GetPropertyChangedSignal('Text'):Connect(function()
-        if search.Text~='' then selected='All' end
-        if all[1].heading then filter() end
-    end)
-    toggle.Activated:Connect(function() tick.Visible=not tick.Visible; filter() end)
-    return function()
-        if not all[1].heading then build() end
-        selected='All'; categories.CanvasPosition=Vector2.zero
-        search.Text=''; filter()
-        show(overlay); fit()
-    end
 end
 
 local starters={
@@ -1521,8 +1322,9 @@ local function navigation(lib,page,main,configs,tabs,prefs,navigate)
     local function titleLayout()
         local p=prefs()
         local small=title.Size.Y.Offset==27
-        local right=small and 32 or p.ShowNavigationArrows and 170 or 82
         back.Visible,forward.Visible=not small and p.ShowNavigationArrows,not small and p.ShowNavigationArrows
+        if small then return end
+        local right=p.ShowNavigationArrows and 170 or 82
         local caption=title:FindFirstChildOfClass('TextLabel')
         caption.Size=UDim2.new(1,-right-caption.Position.X.Offset,1,-4)
     end
@@ -1682,7 +1484,7 @@ local function decorate(lib,frame,prefs)
         if role then corner.CornerRadius=UDim.new(0,p['Radius'..role]) end
     end
     local gui=frame.Parent
-    local editor,referencePanel,picker=gui.ThemeEditor,gui.CustomizationReference,gui.ColorPopover
+    local editor,picker=gui.ThemeEditor,gui.ColorPopover
     local function apply(obj,kind)
         if not obj.Parent or obj:GetAttribute('FixedColor')=='*' then return end
         if obj:IsA('TextLabel') or obj:IsA('TextButton') or obj:IsA('TextBox') then
@@ -1695,7 +1497,7 @@ local function decorate(lib,frame,prefs)
     local function bind(obj)
         if not obj.Parent then return end
         if obj:IsA('GuiButton') then obj.Activated:Connect(play) end
-        if obj:IsDescendantOf(editor) or obj:IsDescendantOf(referencePanel) or obj:IsDescendantOf(picker) then
+        if obj:IsDescendantOf(editor) or obj:IsDescendantOf(picker) then
             obj:SetAttribute('FixedColor','*')
             return
         end
@@ -2763,18 +2565,14 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         end
         return b
     end
-    local docs=tool('Docs','Docs','book')
     local advanced=tool('Advanced','Advanced','eye')
     local resetAll=tool('ResetAll','Reset all','reset')
     local function fitTools()
-        local width=math.clamp(tools.AbsoluteSize.X-16,0,292)
-        stackedTools=width<252
+        local width=math.max(0,math.floor((tools.AbsoluteSize.X-12)/2))
+        stackedTools=width<102
         tools.Size=UDim2.new(1,0,0,stackedTools and 60 or touch and 56 or 46)
-        local x=4
-        for _,b in {docs,advanced,resetAll} do
-            local w=math.round(width*(b==docs and .26 or b==advanced and .395 or .345))
-            b.Position,b.Size=offset(x,4),UDim2.new(0,w,1,-8)
-            x+=w+4
+        for i,b in {advanced,resetAll} do
+            b.Position,b.Size=offset(4+(i-1)*(width+4),4),UDim2.new(0,width,1,-8)
             b.Label.Position=stackedTools and UDim2.new(.5,0,.5,11) or UDim2.new(.5,12,.5,0)
             b.Label.Size=UDim2.new(1,stackedTools and -4 or -28,0,18)
         end
@@ -2920,9 +2718,6 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             button(item,'Edit','Edit',UDim2.new(1,-72,0,0),offset(72,46),function() editTheme(name) end)
         end
     end
-    local openReference=reference(frame,ui,root,prefs,showDialog)
-    bindDialog(frame.Parent.CustomizationReference)
-    docs.Activated:Connect(openReference)
     editTheme=themeEditor(frame,ui,showDialog,openPicker,change,theme,snapshot,apply,store,readTheme,function(name,previous)
         local ok,reason=writeTheme(name,snapshot())
         if not ok then return false,reason end

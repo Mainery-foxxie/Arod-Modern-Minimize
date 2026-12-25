@@ -49,10 +49,9 @@ end
 local function show(parent,library,config,onUnlock,onCancel)
 	local colors=library:ThemeColors('Violet')
 	local ui=library.UI
-	local root=Instance.new('TextButton')
-	root.Name,root.Text,root.AutoButtonColor,root.Selectable='KeyPrompt','',false,false
+	local root=Instance.new('Frame')
+	root.Name,root.BackgroundTransparency='KeyPrompt',1
 	root.Size,root.ZIndex=UDim2.fromScale(1,1),9000
-	root.BackgroundColor3,root.BackgroundTransparency=Color3.fromRGB(6,6,14),1
 	root.Parent=parent
 	local panel=Instance.new('CanvasGroup',root)
 	panel.Name,panel.AnchorPoint,panel.Active='Panel',Vector2.new(.5,.5),true
@@ -155,7 +154,6 @@ local function show(parent,library,config,onUnlock,onCancel)
 	end
 	root:GetPropertyChangedSignal('AbsoluteSize'):Connect(fit)
 	fit()
-	ui.Tween(root,.18,{BackgroundTransparency=.39})
 	ui.Tween(panel,.2,{Position=center,GroupTransparency=0})
 	local turn=library:MotionInfo(.36,Enum.EasingStyle.Cubic)
 	if turn.Time>0 then
@@ -183,7 +181,6 @@ local function show(parent,library,config,onUnlock,onCancel)
 		panel.Interactable=false
 		local motion=library:MotionInfo(.15,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
 		if motion.Time>0 then
-			ui.Tween(root,motion,{BackgroundTransparency=1})
 			ui.Tween(panel,motion,{Position=UDim2.new(.5,0,.5,8),GroupTransparency=1})
 			task.wait(motion.Time)
 		end
@@ -212,7 +209,6 @@ local function show(parent,library,config,onUnlock,onCancel)
 		if not root.Parent then return end
 		local motion=library:MotionInfo(.2)
 		if motion.Time>0 then
-			ui.Tween(root,motion,{BackgroundTransparency=1})
 			ui.Tween(panel,motion,{Position=UDim2.new(.5,0,.5,-8),GroupTransparency=1})
 			task.wait(motion.Time)
 		end

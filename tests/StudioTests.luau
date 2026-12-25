@@ -52,6 +52,8 @@ return function(lib, gui, userPage)
 		test(validateKey and not validateKey('','AROD-DEMO') and not validateKey('wrong','AROD-DEMO') and not validateKey('arod-demo','AROD-DEMO'),'key validation rejects empty, wrong, and differently cased keys')
 		local prompt=keyModule.Show(gui,lib,{Key='AROD-DEMO'},function() end,function() end)
 		test(prompt.Panel.KeyInput.Text=='','key prompt starts with an empty field')
+		task.wait(.45)
+		test(prompt.BackgroundTransparency==1 and not prompt.Active,'the game stays visible and interactive outside the unlock card')
 		local card=prompt.Panel
 		test(card:FindFirstChild('Orbit') and card:FindFirstChild('Icon') and card:FindFirstChild('Ember'),'unlock card uses Arod branding and the bundled backdrop')
 		test(title:FindFirstChild('Symbol') and title.Symbol:GetAttribute('Icon')=='orbit' and title.Symbol:GetAttribute('KeepColor'),'default editor carries the orbit badge in the theme accent')
@@ -311,9 +313,7 @@ return function(lib, gui, userPage)
 		search.Text='SourceSansItalic'; task.wait()
 		test(typography.MoreFonts:FindFirstChild('SourceSansItalic')~=nil,'search includes italic variants')
 		search.Text=old; task.wait()
-		local reference=userPage.Parent.Parent:FindFirstChild('CustomizationReference')
-		test(reference and not reference.Visible and reference.Panel.Search and reference.Panel.ShowAdvanced and reference.Panel.List,'searchable customization reference')
-		test(reference.Panel:FindFirstChild('Categories') and reference.Panel.Categories:FindFirstChild('Colors'),'Docs category navigation')
+		test(not userPage.Parent.Parent:FindFirstChild('CustomizationReference'),'no Docs dialog')
 		local creator=userPage.Parent.Parent:FindFirstChild('ThemeEditor')
 		test(creator and not creator.Visible and palette.Create:IsA('GuiButton'),'new theme entry and editor')
 		test(creator.Panel.Add and creator.Panel.Cancel and creator.Panel.Basic and creator.Panel.Advanced,'theme actions and modes')
@@ -324,7 +324,8 @@ return function(lib, gui, userPage)
 		test(not custom.Motion.Visible and not custom:FindFirstChild('CustomCSS') and not custom:FindFirstChild('CustomCSSOptions'),'basic settings omit motion and the stylesheet editor')
 		local advanced=custom.Tools.Advanced
 		test(advanced.Symbol.Visible and advanced.Symbol:FindFirstChild('Slash') and advanced.Symbol.Slash.Visible,'advanced off shows the crossed-out eye')
-		for _,action in {custom.Tools.Docs,advanced,custom.Tools.ResetAll} do
+		test(not custom.Tools:FindFirstChild('Docs'),'customization omits Docs')
+		for _,action in {advanced,custom.Tools.ResetAll} do
 			local icon,label=action.Symbol,action.Label
 			if icon.Visible and label.TextBounds.X>0 then
 				local gap=label.AbsolutePosition.X+(label.AbsoluteSize.X-label.TextBounds.X)/2-icon.AbsolutePosition.X-icon.AbsoluteSize.X
@@ -887,6 +888,7 @@ return function(lib, gui, userPage)
 	test(shortFrame.AbsoluteSize.Y == expected,'Modern height with short content')
 	test(shortFrame.AbsoluteSize.X == math.min(600,gui.AbsoluteSize.X-24),'Modern width')
 	test(shortFrame.TitleBar.Collapse.Arrow.Rotation==90,'expanded title bar has a rotating minimize arrow')
+	test(shortFrame.TitleBar.Symbol.Visible and shortFrame.TitleBar.Symbol.Position.X.Offset==16,'title icon is present at full size')
 	local grip=shortFrame:FindFirstChild('ResizeGrip')
 	test(grip and grip.Visible and grip:FindFirstChildOfClass('UIDragDetector'),'Modern window can resize')
 	test(grip.AbsolutePosition+grip.AbsoluteSize==shortFrame.AbsolutePosition+shortFrame.AbsoluteSize,'resize grip stays at bottom right')

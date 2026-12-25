@@ -3,12 +3,20 @@ return function(lib, marker)
     local ui=lib.UI
     local palette=assert(lib.Gui:FindFirstChild('ThemeSwatches',true),'Unlock the editor first')
     local page=palette.Parent
+    local tools=page.Appearance.Customization.Rows.Tools
+    assert(not lib.Gui:FindFirstChild('CustomizationReference') and not tools:FindFirstChild('Docs'),'Docs still present')
+    assert(tools.Advanced.Visible and tools.ResetAll.Visible and tools.Advanced.Size.X.Offset>0 and tools.Advanced.Size.X.Offset==tools.ResetAll.Size.X.Offset,'Customization actions must have equal space')
     local controls=game:GetService('HttpService'):JSONDecode(page.CodeEditor.Viewport.JSON.Text)
     assert(controls.theme==nil and controls.appearance==nil and controls.icon==nil and controls.savedIcons==nil,'Style fields in controls JSON')
     assert(type(controls.notifications)=='boolean' and type(controls.volume)=='number','Missing controls')
     assert(type(controls.preferences)=='table' and controls.preferences.Background==nil,'Invalid control preferences')
     local bar=page.Parent.TitleBar
     assert(bar.Collapse:FindFirstChild('Arrow') and bar.Collapse.Arrow.Image=='rbxassetid://6031094670','Missing minimize arrow')
+    local logo=bar:FindFirstChild('CustomImage') or bar:FindFirstChild('Symbol')
+    assert(logo and logo.Visible and logo.AbsolutePosition.X+logo.AbsoluteSize.X<=bar.TextLabel.AbsolutePosition.X,'Title icon hidden or overlapping')
+    if bar.Size.Y.Offset==27 then
+        assert(bar.TextLabel.TextFits and bar.TextLabel.AbsolutePosition.X+bar.TextLabel.AbsoluteSize.X<=bar.Collapse.AbsolutePosition.X,'Compact title overlaps the restore button')
+    end
     for _,key in {'Background','Music','Animations','Interface','Navigation','Window','Cursor','Customization','SavedThemes'} do
         local section=page.Appearance[key]
         assert(section.Heading:IsA('TextButton') and section.Heading.Size.Y.Offset==30 and section.Heading:FindFirstChild('Arrow'),'Missing collapsible section: '..key)
