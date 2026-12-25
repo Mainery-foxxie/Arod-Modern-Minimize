@@ -58,6 +58,8 @@ return function(lib, marker)
     local png='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Ember.png'
     assert(ui.Artwork..'Ember.png'==png,'Wrong public artwork path')
     assert(ui.MediaId and ui.MediaId(' '..png..' ','Image')==png,'Public image URL rejected')
+    local legacy=png:gsub('/images/', '/')
+    assert(ui.MediaId(legacy,'Image')==legacy,'Saved image URL rejected')
     assert(ui.MediaId('https://create.roblox.com/store/asset/123/Test','Image')=='123')
     assert(ui.ResolveMedia('123','Image')=='rbxassetid://123')
     for _,url in {'http://i.imgur.com/a.png','https://i.imgur.com@localhost/a.png','https://i.imgur.com/a.luau',

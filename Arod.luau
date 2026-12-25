@@ -521,7 +521,7 @@ function Lib:SetTheme(name: string, overrides: any?)
 		_repaint(old, new)
 		if name == _RAINBOW and not (overrides and overrides.ACCENT) then _rainbowStart() end
 	end
-	for _, dd in ipairs(_pickers) do pcall(function() dd:Set(name) end) end
+	for dd in pairs(_pickers) do pcall(function() dd:Set(name) end) end
 	return true, name
 end
 
@@ -574,7 +574,8 @@ end
 local function _makeThemePicker(target: any, headerText: string?, icon: any): any
 	local dd = target:Dropdown(headerText or "Theme", Lib:Themes(), function(v: string) Lib:SetTheme(v) end, icon)
 	dd:Set(_theme)
-	table.insert(_pickers, dd)
+	_pickers[dd] = true
+	dd.List.Destroying:Once(function() _pickers[dd] = nil end)
 	local P = {}
 	function P:Get(): string return _theme end
 	function P:Set(name: string) Lib:SetTheme(name) end
@@ -1733,13 +1734,18 @@ local function copyText(text)
     return ok and result~=false
 end
 
-local artwork='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/'
-local originals={
-    [artwork..'ThemeBanners.png']='32da66206a37ea0b1d2358ca42d39888985c2b7b653c7a71c2d4931ce4180931',
-    [artwork..'Ember.png']='6e5cbdeb4f4c311fa2df4f2818a2349ee2021d179d2092105208ac51fc157fe8',
-    [artwork..'Lanterns.gif']='5609c4118a0df94b3b0f17023ebc1383bead476591d820ee03e740b0770447ec',
-    [artwork..'Lanterns-Wallpaper.gif']='2aeae91a66c01c7927820be15490a0e10ff51964c6a62b630ef0507af194242f',
-}
+local assetRoot='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/'
+local artwork=assetRoot..'images/'
+local originals={}
+for name,hash in {
+    ['ThemeBanners.png']='32da66206a37ea0b1d2358ca42d39888985c2b7b653c7a71c2d4931ce4180931',
+    ['Ember.png']='6e5cbdeb4f4c311fa2df4f2818a2349ee2021d179d2092105208ac51fc157fe8',
+    ['Lanterns.gif']='5609c4118a0df94b3b0f17023ebc1383bead476591d820ee03e740b0770447ec',
+    ['Lanterns-Wallpaper.gif']='2aeae91a66c01c7927820be15490a0e10ff51964c6a62b630ef0507af194242f',
+} do
+    -- Saved themes may still use the original URLs.
+    originals[artwork..name],originals[assetRoot..name]=hash,hash
+end
 local formats={png='Image',jpg='Image',jpeg='Image',webp='Image',gif='GIF',webm='Video',mp4='Video',
     ogg='Audio',mp3='Audio',wav='Audio'}
 local function mediaId(value,kind)
@@ -2857,8 +2863,38 @@ local function orbitFlight(anchor, title, hide)
 	return flight
 end
 
--- Modern also accepts {icon=..., hideOnClose=true} for a reusable window.
-function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: any?)
+local function addSettings(window)
+	local panel = window:CreateFolder('Settings', 'gear', true)
+	local caption = panel.Footer.Profile
+	caption.Text, caption.TextColor3, caption.Font = 'Settings', T.TEXT, Enum.Font.GothamMedium
+	_fixedText(caption, 13)
+	panel.Theme = panel:ThemePicker('Theme', 'palette')
+	panel:Toggle('Animations', motionEnabled, function(enabled)
+		motionEnabled = enabled
+		finishIfReduced()
+	end)
+	panel:Slider('Animation speed (%)', 50, 200, math.round(speed * 100), function(percent)
+		speed = percent / 100
+	end)
+	panel:Dropdown('Navigation', {'Left', 'Right', 'Top', 'Bottom'}, function(position)
+		window:SetNavbarPosition(position)
+	end):Set('Left')
+	return panel
+end
+
+type WindowOptions = {Title: string?, Icon: string?, Settings: boolean?}
+
+-- The table form creates a Modern window. Keep the positional API for existing projects.
+function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, iconOrOptions: any?)
+	local withSettings = false
+	if type(title) == 'table' then
+		local options = title
+		assert(options.Title == nil or type(options.Title) == 'string', 'Title must be a string')
+		assert(options.Icon == nil or type(options.Icon) == 'string', 'Icon must be a string')
+		assert(options.Settings == nil or type(options.Settings) == 'boolean', 'Settings must be a boolean')
+		withSettings = options.Settings == true
+		title, styleOrIcon, iconOrOptions = options.Title or 'Arod', 'Modern', options.Icon or 'orbit'
+	end
 	local modern, titleIcon, _opts = windowArgs(styleOrIcon, iconOrOptions)
 	local reusable = modern and _opts and _opts.hideOnClose
 	local titleH = modern and 46 or T.TITLE_H
@@ -5265,6 +5301,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		return Folder
 	end
 
+	if withSettings then Win.Settings = addSettings(Win) end
 	updateCanvas()
 	return Win
 end
