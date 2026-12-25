@@ -38,7 +38,17 @@ return function(lib,page,root,preview,launcher,showPreview,status)
         if not clip then return end
         if launcher.Visible then
             launcher.ImageContent=Content.fromObject(canvas)
-            launcher.ReopenIcon.Visible=false
+            -- The button gets a fresh orbit on close. Keep it legible over the moving GIF.
+            local logo=launcher.ReopenIcon
+            if not logo:FindFirstChildOfClass('UICorner') then
+                logo.UIScale.Scale=1
+                logo.Position=UDim2.new(1,-16,1,-16)
+                logo.BackgroundColor3,logo.BackgroundTransparency=lib.UI.Colors.BG,0
+                lib.UI.Tint(logo,lib.UI.Colors.TEXT,true)
+                Instance.new('UICorner',logo).CornerRadius=UDim.new(.5,0)
+                local rim=Instance.new('UIStroke',logo)
+                rim.Thickness,rim.Color=2,lib.UI.Colors.BG
+            end
         else
             local y=preview.AbsolutePosition.Y-page.AbsolutePosition.Y
             if not (frame.Visible and frame.Sidebar.Visible and page.Visible and root.Visible)

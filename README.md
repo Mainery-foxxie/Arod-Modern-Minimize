@@ -16,7 +16,9 @@ Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`,
 
 **Copy username**, **Copy ID** and **Copy JSON** use `setclipboard`. Saved and exported files can contain media links, including query strings. Remove private links before sharing a file.
 
-Use the arrow next to **Close** to shrink the Modern window to a 27 px bar with your icon and title. Drag the bar to move it. Click the same arrow to restore your previous window size. Click **General** on Main or a section heading in **Appearance** to fold its controls. Search opens the section containing the result. Hover over **Notifications** to try the tooltip.
+Use the arrow next to **×** to shrink the Modern window to a 27 px bar. Drag the bar to move it, use the arrow to restore your previous window size, or press **×** to close from either size. Tap the floating lantern GIF with the orbit logo to reopen Arod.
+
+Click **General** on Main or a section heading in **Appearance** to fold its controls. Search opens the section containing the result. Hover over **Notifications** to try the tooltip.
 
 ### Controls and themes
 

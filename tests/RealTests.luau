@@ -16,6 +16,13 @@ return function(lib, marker)
     assert(logo and logo.Visible and logo.AbsolutePosition.X+logo.AbsoluteSize.X<=bar.TextLabel.AbsolutePosition.X,'Title icon hidden or overlapping')
     if bar.Size.Y.Offset==27 then
         assert(bar.TextLabel.TextFits and bar.TextLabel.AbsolutePosition.X+bar.TextLabel.AbsoluteSize.X<=bar.Collapse.AbsolutePosition.X,'Compact title overlaps the restore button')
+        assert(bar.Close.Visible and bar.Close.Symbol.Visible and bar.Close.Interactable,'Compact close button missing')
+        assert(bar.Collapse.AbsolutePosition.X+bar.Collapse.AbsoluteSize.X<=bar.Close.AbsolutePosition.X,'Compact buttons overlap')
+        assert(bar.Close.AbsolutePosition.X+bar.Close.AbsoluteSize.X<=bar.AbsolutePosition.X+bar.AbsoluteSize.X,'Close button clipped')
+    end
+    local launcher=lib.Gui.Reopen
+    if launcher.Visible and launcher.ImageContent.Object then
+        assert(launcher.ReopenIcon.Visible and launcher.ReopenIcon:GetAttribute('Icon')=='orbit','GIF launcher lost the Arod logo')
     end
     for _,key in {'Background','Music','Animations','Interface','Navigation','Window','Cursor','Customization','SavedThemes'} do
         local section=page.Appearance[key]

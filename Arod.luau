@@ -2863,6 +2863,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	local reusable = modern and _opts and _opts.hideOnClose
 	local titleH = modern and 46 or T.TITLE_H
 	local compactH=27
+	local compactRight=56 -- two 25 px actions and their spacing
 	local collapsed=false
 	local fullSize
 	local function motion(obj, props)
@@ -2981,7 +2982,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		end
 		if small then
 			local left=titleGraphic and 29 or 12
-			titleLbl.Position,titleLbl.Size=UDim2.fromOffset(left,2),UDim2.new(1,-left-28,1,-4)
+			titleLbl.Position,titleLbl.Size=UDim2.fromOffset(left,2),UDim2.new(1,-left-compactRight,1,-4)
 			return
 		end
 		titleLbl.Position = UDim2.new(0,titleTextX,0,2)
@@ -3007,7 +3008,8 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	if modern then
 		closeBtn.Name = "Close"
 		closeBtn.Size, closeBtn.Position = UDim2.fromOffset(32,32), UDim2.new(1,-9,0.5,0)
-		modernIcon(closeBtn,"close",7,T.TEXT)
+		local cross=modernIcon(closeBtn,"close",7,T.TEXT)
+		cross.AnchorPoint,cross.Position=Vector2.new(.5,.5),UDim2.fromScale(.5,.5)
 	elseif closeIconId then
 		local img = _makeIcon(closeBtn, closeIconId, 14, T.TEXT_DIM)
 		img.Position = UDim2.new(0.5, -7, 0.5, -7)
@@ -3160,15 +3162,17 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		if titleLbl.Font~=Enum.Font.Unknown then
 			width=TextService:GetTextSize(titleLbl.Text,titleLbl.TextSize,titleLbl.Font,Vector2.new(1000,compactH)).X
 		end
-		return UDim2.fromOffset(math.min(winData.w,math.ceil(width)+60),compactH)
+		return UDim2.fromOffset(math.min(winData.w,math.ceil(width)+32+compactRight),compactH)
 	end
 	local function compactTitle(small)
 		titleBar.Size=UDim2.new(1,0,0,small and compactH or titleH)
 		titleBar.BackgroundTransparency=small and .35 or 1
-		closeBtn.Visible=not small
-		colBtn.Size=small and UDim2.fromOffset(25,25) or UDim2.fromOffset(32,32)
-		colBtn.Position=UDim2.new(1,small and -2 or -46,.5,0)
+		local size=small and UDim2.fromOffset(25,25) or UDim2.fromOffset(32,32)
+		colBtn.Size,closeBtn.Size=size,size
+		colBtn.Position=UDim2.new(1,small and -30 or -46,.5,0)
+		closeBtn.Position=UDim2.new(1,small and -2 or -9,.5,0)
 		colBtn.BackgroundTransparency=small and .16 or 0
+		closeBtn.BackgroundTransparency=colBtn.BackgroundTransparency
 		colImage.ImageColor3=small and T.TEXT or T.TEXT_DIM
 		fitTitle(winData.w)
 	end
