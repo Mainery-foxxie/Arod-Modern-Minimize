@@ -95,7 +95,9 @@ return function(lib, gui, userPage)
 		test(gallery.GIF.Checkmark.Visible and not gallery.Ember.Checkmark.Visible and frame.Backdrop.Artwork.ImageContent.Object,'GIF is the active editor background')
 		test(frame.Backdrop.Artwork.ScaleType==Enum.ScaleType.Crop,'the default GIF still fills the window')
 		test(game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).appearance.Background=='GIF','the animated background is saved in profiles')
-		for _,tile in {gallery.Ember,gallery.Arod,gallery.Image,gallery.GIF,gallery.Theme} do
+		test(gallery.GIF.Preview.ImageContent.Object==frame.Backdrop.Artwork.ImageContent.Object,'selected GIF and wallpaper share the animation')
+		test(gallery.Video.Preview.Movie.Looped and gallery.Video.Preview.Movie.Volume==0,'video list preview loops silently')
+		for _,tile in {gallery.Ember,gallery.Arod,gallery.Image,gallery.GIF,gallery.Theme,gallery.Video} do
 			test(tile.Preview.UICorner.CornerRadius==tile.UICorner.CornerRadius,tile.Name..' preview follows the rounded gallery tile')
 		end
 		local guiRoot=userPage.Parent.Parent

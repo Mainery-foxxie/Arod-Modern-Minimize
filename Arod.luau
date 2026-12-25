@@ -1778,7 +1778,31 @@ local function download(url,ext)
     if digest and hash~=digest then return nil end
     file=mediaPath(hash,ext)
     env.writefile(file,data)
-    return file,data
+    return file,data,hash
+end
+
+-- Only the media digest crosses the local conversion queue. Cached loops also work offline.
+local function videoLoop(value,active)
+    local url,ext=mediaId(value,'Video')
+    if not ext or not env.isfile or not env.readfile then return nil end
+    local stem='Arod/loops/'..env.crypt.hash(url,'sha256')
+    local loop,job=stem..'.gif',stem..'.request'
+    if not env.isfile(loop) then
+        if not active() then return nil end
+        local _,_,hash=download(url,ext)
+        if not hash or not active() then return nil,'Video unavailable. Check the URL or 24 MiB limit.' end
+        env.writefile(job,hash..'.'..ext)
+        local deadline=os.clock()+24
+        repeat
+            task.wait(.25)
+            if not active() then return nil end
+            if os.clock()>=deadline then return nil,'Run arod_video.py on this PC, then tap Video again.' end
+        until env.isfile(loop) or not env.isfile(job)
+        if not env.isfile(loop) then return nil,'Conversion failed. Try a smaller MP4, WebM or GIF.' end
+    end
+    local data=env.readfile(loop)
+    if #data<=5*1024*1024 and matchesFormat(data,'gif') then return data end
+    return nil,'Invalid cached video loop.'
 end
 
 local resolved,pending={},{}
@@ -2442,7 +2466,7 @@ local function switchTrack(row, initial)
 end
 
 Lib.UI = {Icon=modernIcon, IconImage=iconImage, Tint=tintIcon, Switch=switchTrack, Slider=bindSlider, AssetId=assetId, Colors=T, Tween=tw, Curve=curveFor,
-	WebMedia=webMedia, Artwork=artwork, MediaId=mediaId, ResolveMedia=resolveMedia, CanCopy=type(env.setclipboard)=='function', Copy=copyText,
+	WebMedia=webMedia, Artwork=artwork, MediaId=mediaId, ResolveMedia=resolveMedia, VideoLoop=videoLoop, CanCopy=type(env.setclipboard)=='function', Copy=copyText,
 	SearchItems=_searchItems, SearchFilter=_searchFilter}
 
 local function fieldRow(parent, order, title, icon, width, track, isKey, modern)

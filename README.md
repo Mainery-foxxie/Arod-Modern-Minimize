@@ -16,7 +16,21 @@ Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`,
 
 **Copy username**, **Copy ID**, **Copy JSON** and the copy buttons in the settings reference use `setclipboard`. Export JSON before restarting to keep your settings. Media links, including query strings, are part of exported settings. Remove private links before sharing a profile.
 
-In **Appearance → Background**, select **+ → Image**, paste the [Ember PNG](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png) URL, and choose **Use URL**. Real accepts Roblox IDs and direct HTTPS file links on raw GitHub, Discord attachments, Imgur, GIPHY and Tenor. The file extension must match the content. Images support PNG, JPEG and WebP (8 MiB); backgrounds and the reopen icon also accept GIF (5 MiB). Video links use WebM or MP4 and audio links use MP3, OGG or WAV (24 MiB). Playback depends on client codec support. Use media you have permission to use.
+### Animated backgrounds
+
+In **Appearance → Background**, select **+**, paste a direct link such as the [lantern GIF](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns-Wallpaper.gif) or [Ember PNG](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png), and choose **Use URL**. Arod recognizes the file type on either tab. For a Roblox ID or Roblox asset link, pick **Image** or **Video** first.
+
+Animated previews play in the list, including when another wallpaper is selected. Offscreen previews pause. The selected GIF or converted video stays synchronized with the wallpaper. Enable **Animations** and turn off reduced motion to see movement.
+
+Use direct HTTPS links on raw GitHub, Discord attachments, Imgur, GIPHY or Tenor. The file extension must match the content. Images support PNG, JPEG and WebP (8 MiB). GIFs up to 5 MiB work directly in Real. Audio links use MP3, OGG or WAV (24 MiB). Use media you have permission to use.
+
+### Optional local converter for MP4 and WebM
+
+On Windows, install Python 3 and a current FFmpeg on PATH, then run `python arod_video.py` from the repository. You can also set `AROD_FFMPEG` to the full path of your FFmpeg executable. Leave that window open while adding video links. Close it or press Ctrl+C to stop. No server, uploads or startup registration are required.
+
+The helper converts the first **8 seconds** of an MP4 or WebM (up to 24 MiB) into a silent, looping GIF at 12 fps, up to 320×200 pixels and 5 MiB. It processes queued files in the local Real workspace. Original downloads remain in `Arod/media`. If Real uses another workspace, run `python arod_video.py --root "path/to/workspace/Arod"`.
+
+**Another PC:** GIFs and permitted Roblox video IDs work without the helper. For a converted link, copy the `.gif` files from `Arod/loops` into the same folder on the other PC and use the identical URL or exported profile. The link, including query parameters, identifies the cached loop. New video links need a running converter. If a conversion timed out, start the helper and select **Video** again.
 
 ## Open in Studio
 

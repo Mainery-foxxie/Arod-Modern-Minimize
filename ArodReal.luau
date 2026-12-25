@@ -1782,7 +1782,31 @@ local function download(url,ext)
     if digest and hash~=digest then return nil end
     file=mediaPath(hash,ext)
     env.writefile(file,data)
-    return file,data
+    return file,data,hash
+end
+
+-- Only the media digest crosses the local conversion queue. Cached loops also work offline.
+local function videoLoop(value,active)
+    local url,ext=mediaId(value,'Video')
+    if not ext or not env.isfile or not env.readfile then return nil end
+    local stem='Arod/loops/'..env.crypt.hash(url,'sha256')
+    local loop,job=stem..'.gif',stem..'.request'
+    if not env.isfile(loop) then
+        if not active() then return nil end
+        local _,_,hash=download(url,ext)
+        if not hash or not active() then return nil,'Video unavailable. Check the URL or 24 MiB limit.' end
+        env.writefile(job,hash..'.'..ext)
+        local deadline=os.clock()+24
+        repeat
+            task.wait(.25)
+            if not active() then return nil end
+            if os.clock()>=deadline then return nil,'Run arod_video.py on this PC, then tap Video again.' end
+        until env.isfile(loop) or not env.isfile(job)
+        if not env.isfile(loop) then return nil,'Conversion failed. Try a smaller MP4, WebM or GIF.' end
+    end
+    local data=env.readfile(loop)
+    if #data<=5*1024*1024 and matchesFormat(data,'gif') then return data end
+    return nil,'Invalid cached video loop.'
 end
 
 local resolved,pending={},{}
@@ -2446,7 +2470,7 @@ local function switchTrack(row, initial)
 end
 
 Lib.UI = {Icon=modernIcon, IconImage=iconImage, Tint=tintIcon, Switch=switchTrack, Slider=bindSlider, AssetId=assetId, Colors=T, Tween=tw, Curve=curveFor,
-	WebMedia=webMedia, Artwork=artwork, MediaId=mediaId, ResolveMedia=resolveMedia, CanCopy=type(env.setclipboard)=='function', Copy=copyText,
+	WebMedia=webMedia, Artwork=artwork, MediaId=mediaId, ResolveMedia=resolveMedia, VideoLoop=videoLoop, CanCopy=type(env.setclipboard)=='function', Copy=copyText,
 	SearchItems=_searchItems, SearchFilter=_searchFilter}
 
 local function fieldRow(parent, order, title, icon, width, track, isKey, modern)
@@ -7333,13 +7357,17 @@ local function musicPlayer(frame,lib,prefs,status,transport)
     return play,update
 end
 
-local function backdrop(frame,lib,prefs,hint,tiles,win)
+local function backdrop(frame,lib,prefs,hint,tiles,win,page,root)
     local wall=make(frame,'CanvasGroup','Backdrop',UDim2.new(),full)
     wall.ZIndex=-2
     local image=make(wall,'ImageLabel','Artwork',UDim2.new(),full)
     image.Image=''
     local movie=make(wall,'VideoFrame','Movie',UDim2.new(),full)
     movie.Looped,movie.Volume,movie.Visible=true,0,false
+    local track=tiles.GIF.Parent
+    local videoPreview=movie:Clone()
+    videoPreview.ZIndex,videoPreview.Parent=3,tiles.Video.Preview
+    tiles.Video.Preview.UICorner:Clone().Parent=videoPreview
     local shade=make(wall,'Frame','Shade',UDim2.new(),full,lib:ThemeColors().BG)
     shade.ZIndex=3
     local canBlur,blur=pcall(Instance.new,'UIBlur',shade)
@@ -7361,7 +7389,8 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
     end
     grid:GetPropertyChangedSignal('AbsoluteSize'):Connect(gridSize)
     local current,source,pixels,generation,filterId=nil,nil,nil,0,0
-    local playback
+    local animations={}
+    local refreshMedia
     local previews={}
     local focused,paused=true,false
     local function updateFocus()
@@ -7370,11 +7399,9 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
         local typing=box and box:IsDescendantOf(frame.Parent)
         paused=(p.PauseWhenUnfocused and not focused) or (p.PauseWhileTyping and typing)
         win:SetOpacity(p.SolidWhenFocused and focused and 1 or p.WindowOpacity/100)
-        movie.Playing=movie.Visible and frame.Visible and frame.Sidebar.Visible and not paused
-            and p.GuiTransparency<100 and p.BackgroundStrength>0 and lib:MotionInfo(1).Time>0
+        refreshMedia()
     end
     local function release()
-        if playback then playback:Disconnect(); playback=nil end
         filterId+=1
         image.ImageContent=Content.none
         if source then source:Destroy(); source=nil end
@@ -7411,7 +7438,15 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
             if p.Background=='Ember' or p.Background=='Arod' then thumbnail(p.Background) end
         end)
     end
-    local function playGIF(clip)
+    local function inView(tile)
+        if not (page.Visible and root.Visible and tile.Visible) then return false end
+        local top=tile.AbsolutePosition.Y-page.AbsolutePosition.Y
+        local left=tile.AbsolutePosition.X-track.AbsolutePosition.X
+        return top<page.AbsoluteWindowSize.Y and top+tile.AbsoluteSize.Y>0
+            and left<track.AbsoluteWindowSize.X and left+tile.AbsoluteSize.X>0
+    end
+    -- Each tile owns one canvas. The background borrows it while selected.
+    local function prepareGIF(player,clip)
         local size,frames
         if clip then
             size,frames=Vector2.new(clip.width,clip.height),clip.frames
@@ -7425,23 +7460,18 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
         local delays={}
         for i,item in frames do delays[i]=math.max(20,clip and item.ms or tonumber(item.Value:match('^(%d+):')))/1000 end
         local index,remaining=1,delays[1]
+        local canvas=assert(Assets:CreateEditableImage({Size=size}))
+        player.canvas=canvas
         local function draw()
-            if clip then source:WritePixelsBuffer(Vector2.zero,size,frames[index].pixels); return end
+            if clip then canvas:WritePixelsBuffer(Vector2.zero,size,frames[index].pixels); return end
             local encoded=frames[index].Value:match('^%d+:(.+)$')
             local data=enc:Base64Decode(buffer.fromstring(encoded))
             local rgba=enc:DecompressBuffer(data,Enum.CompressionAlgorithm.Zstd)
-            source:WritePixelsBuffer(Vector2.zero,size,rgba)
+            canvas:WritePixelsBuffer(Vector2.zero,size,rgba)
         end
-        source=assert(Assets:CreateEditableImage({Size=size}))
         draw()
-        image.ImageContent=Content.fromObject(source)
-        if prefs().Background=='Image' then tiles.Image.Preview.ImageContent=Content.fromObject(source)
-        else thumbnail('GIF') end
-        hint.Text='GIF · saturation applies to still images only.'
         if #frames<2 then return end
-        playback=Run.Heartbeat:Connect(function(dt)
-            local p=prefs()
-            if paused or not frame.Visible or not frame.Sidebar.Visible or p.GuiTransparency==100 or p.BackgroundStrength==0 or not p.EnableAnimations or Gui.ReducedMotionEnabled then return end
+        player.advance=function(dt)
             remaining-=dt
             if remaining>0 then return end
             repeat
@@ -7449,17 +7479,92 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
                 remaining+=delays[index]
             until remaining>0
             if not pcall(draw) then
-                playback:Disconnect(); playback=nil
-                hint.Text='Could not read a GIF frame. Import the original file again.'
+                player.playback:Disconnect(); player.playback,player.advance=nil,nil
+                if image.ImageContent.Object==canvas then hint.Text='Could not read a GIF frame.' end
             end
+        end
+    end
+    local function discard(kind)
+        local item=animations[kind]
+        if not item then return end
+        animations[kind]=nil
+        if item.playback then item.playback:Disconnect() end
+        if item.canvas then
+            local preview=tiles[kind].Preview
+            if preview.ImageContent.Object==item.canvas then preview.ImageContent=Content.none end
+            item.canvas:Destroy()
+        end
+    end
+    local function prepare(kind,item)
+        local function currentItem() return animations[kind]==item and frame.Parent~=nil end
+        local message
+        local ok=pcall(function()
+            if kind=='GIF' and gif then prepareGIF(item); return end
+            local bytes
+            if kind=='Video' then bytes,message=lib.UI.VideoLoop(item.url,currentItem)
+            else bytes=lib.UI.ResolveMedia(item.url,'GIF') end
+            assert(bytes and currentItem())
+            local start=os.clock()
+            local clip=Gif.decode(bytes,function()
+                if os.clock()-start>.006 then task.wait(); start=os.clock() end
+                assert(currentItem(),'Media changed')
+            end,400)
+            if currentItem() then prepareGIF(item,clip) end
         end)
+        if not currentItem() then return end
+        if ok then
+            tiles[kind].Preview.ImageContent=Content.fromObject(item.canvas)
+        else
+            if item.canvas then item.canvas:Destroy();item.canvas=nil end
+            item.error=message or (kind=='Video' and 'Video loop unavailable. Try another file.' or 'GIF unavailable. Check the file or link.')
+        end
+        refreshMedia()
+    end
+    refreshMedia=function()
+        if not frame.Parent then return end
+        local p=prefs()
+        local open=frame.Parent.Enabled and frame.Visible and frame.Sidebar.Visible
+        local motion=open and not paused and p.EnableAnimations and not Gui.ReducedMotionEnabled
+        local showWall=p.GuiTransparency<100 and p.BackgroundStrength>0
+        local function sync(kind,url)
+            local item=animations[kind]
+            if item and item.url~=url then discard(kind); item=nil end
+            if not url then return end
+            local active=p.Background==kind
+            local visible=open and inView(tiles[kind])
+            if not item then
+                if not active and not visible then return end
+                item={url=url}
+                animations[kind]=item
+                task.defer(prepare,kind,item)
+            end
+            if active then
+                if item.error then hint.Text=item.error
+                elseif item.canvas and image.ImageContent.Object~=item.canvas then
+                    image.ImageContent=Content.fromObject(item.canvas)
+                    hint.Text=kind=='Video' and 'Video loop · muted' or 'GIF · saturation applies to still images only.'
+                end
+            end
+            if item.advance and motion and (visible or (active and showWall)) then
+                if not item.playback then item.playback=Run.Heartbeat:Connect(item.advance) end
+            elseif item.playback then item.playback:Disconnect(); item.playback=nil end
+        end
+        sync('GIF',(gif or lib.UI.WebMedia) and lib.UI.Artwork..'Lanterns-Wallpaper.gif')
+        sync('Image',p.Image:match('^https://') and lib.UI.MediaId(p.Image,'GIF'))
+        sync('Video',p.Video:match('^https://') and p.Video)
+        local video=open and inView(tiles.Video) and p.Video:match('^%d+$')
+        local uri=video and 'rbxassetid://'..video or ''
+        if videoPreview.Video~=uri then videoPreview.Video=uri end
+        videoPreview.Visible=uri~=''
+        videoPreview.Playing=motion and videoPreview.Visible
+        movie.Playing=motion and movie.Visible and showWall
     end
     local function load(kind,id)
         generation+=1
         local token=generation
         release()
         wall.Visible=kind~='None'
-        movie.Visible=kind=='Video'
+        movie.Visible=kind=='Video' and not id:match('^https://')
         image.Visible=wall.Visible and not movie.Visible
         image.ScaleType=kind=='Theme' and Enum.ScaleType.Fit or Enum.ScaleType.Crop
         hint.Text=''
@@ -7481,25 +7586,9 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
             end
             return
         end
-        if kind=='GIF' or (kind=='Image' and id:match('^https://') and lib.UI.MediaId(id,'GIF')) then
-            hint.Text='Loading GIF…'
-            task.spawn(function()
-                local ok=pcall(function()
-                    if kind=='GIF' and gif then playGIF(); return end
-                    local url=kind=='GIF' and lib.UI.Artwork..'Lanterns-Wallpaper.gif' or id
-                    local bytes=assert(lib.UI.ResolveMedia(url,'GIF'))
-                    local start=os.clock()
-                    local clip=Gif.decode(bytes,function()
-                        if os.clock()-start>.006 then task.wait(); start=os.clock() end
-                        assert(generation==token,'Wallpaper changed')
-                    end,400)
-                    if generation==token then playGIF(clip) end
-                end)
-                if not ok and generation==token then
-                    release(); current=nil
-                    hint.Text='GIF unavailable. Check the file or link and try again.'
-                end
-            end)
+        if kind=='GIF' or (kind=='Image' and id:match('^https://') and lib.UI.MediaId(id,'GIF')) or (kind=='Video' and not movie.Visible) then
+            if animations[kind] and animations[kind].error then discard(kind) end
+            hint.Text=kind=='Video' and 'Preparing loop… Run arod_video.py on this PC.' or 'Loading GIF…'
             return
         end
         if kind=='Video' then
@@ -7581,11 +7670,19 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
     }
     frame.Destroying:Connect(function()
         generation+=1; release()
+        for kind in animations do discard(kind) end
         for _,connection in listeners do connection:Disconnect() end
         for _,object in previews do object:Destroy() end
     end)
     frame:GetPropertyChangedSignal('Visible'):Connect(updateFocus)
     frame.Sidebar:GetPropertyChangedSignal('Visible'):Connect(updateFocus)
+    table.insert(listeners,frame.Parent:GetPropertyChangedSignal('Enabled'):Connect(refreshMedia))
+    for _,obj in {page,root} do obj:GetPropertyChangedSignal('Visible'):Connect(refreshMedia) end
+    for _,obj in {page,track} do
+        obj:GetPropertyChangedSignal('CanvasPosition'):Connect(refreshMedia)
+        obj:GetPropertyChangedSignal('AbsoluteWindowSize'):Connect(refreshMedia)
+    end
+    track:GetPropertyChangedSignal('AbsolutePosition'):Connect(refreshMedia)
     frame:GetPropertyChangedSignal('AbsoluteSize'):Connect(function() if prefs().BackgroundBlur>0 then effects() end end)
     round(wall,24)
     return function(key)
@@ -7598,7 +7695,7 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
         grid.Visible=p.InterfaceGrid and p.GuiTransparency<100
         if not key or key=='InterfaceGrid' or key=='GuiTransparency' then gridSize() end
         local id=p.Background=='Theme' and lib:GetTheme() or p[p.Background] or ''
-        if current~=p.Background..id then
+        if current~=p.Background..id or (key=='Background' and animations[p.Background] and animations[p.Background].error) then
             current=p.Background..id
             load(p.Background,id)
         end
@@ -7730,6 +7827,7 @@ local function decorate(lib,frame,prefs)
     local function font(obj)
         if obj:GetAttribute('PreviewFont') or (original[obj] or obj.Font)==Enum.Font.Code then return end
         local base=original[obj] or obj.Font
+        if base==Enum.Font.Unknown then return end
         original[obj]=base
         local name=prefs().AppFont
         local bold=base==Enum.Font.GothamBold or base==Enum.Font.GothamBlack
@@ -8290,13 +8388,13 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local videoTab=button(add,'Video','Video',UDim2.new(.3,6,0,0),UDim2.new(.3,-6,1,0))
     button(add,'UploadHelp',ui.WebMedia and 'URL help' or 'Upload help',UDim2.new(.6,6,0,0),UDim2.new(.4,-14,1,0),function()
         if ui.WebMedia then
-            lib:Notify({Title='Direct HTTPS links',Content='Use a raw GitHub file, Discord attachment, Imgur, GIPHY or Tenor link. Choose Image for GIFs.',Icon='import',Duration=8})
+            lib:Notify({Title='Direct HTTPS links',Content='Paste a GIF, image, MP4 or WebM from raw GitHub, Discord attachments, Imgur, GIPHY or Tenor. Videos need arod_video.py.',Icon='import',Duration=8})
         else
             lib:Notify({Title='Upload in Studio',Content='Import with Asset Manager, then paste the Roblox asset ID here.',Icon='import',Duration=8})
         end
     end)
     local line=row(custom,'Source',44)
-    local media=field(line,'Asset','Roblox ID or link',offset(8,0),UDim2.new(1,-106,1,0))
+    local media=field(line,'Asset',ui.WebMedia and 'ID, image, GIF, MP4 or WebM URL' or 'Roblox ID or link',offset(8,0),UDim2.new(1,-106,1,0))
     local function selectMedia(kind)
         mediaKind=kind
         imageTab.TextColor3=kind=='Image' and colors.ACCENT or colors.TEXT
@@ -8308,7 +8406,12 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     selectMedia('Image')
     local function useMedia()
         local id=mediaSource(ui,mediaKind,media.Text)
-        if not id then notify('Invalid '..mediaKind:lower(),ui.WebMedia and 'Use a Roblox ID or a direct link from URL help.' or 'Paste an image or video ID or its Roblox link.','WARNING'); return end
+        if not id and ui.WebMedia then
+            local other=mediaKind=='Video' and 'Image' or 'Video'
+            id=mediaSource(ui,other,media.Text)
+            if id then mediaKind=other end
+        end
+        if not id then notify('Invalid media',ui.WebMedia and 'Use a Roblox ID or a direct link from URL help.' or 'Paste an image or video ID or its Roblox link.','WARNING'); return end
         state[mediaKind]=id; custom.Visible=false; change('Background',mediaKind)
     end
     button(line,'Apply','Use URL',UDim2.new(1,-90,0,0),offset(82,44),useMedia)
@@ -8333,7 +8436,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         outline(tile,colors.TEXT,1.5)
         local glyph=ui.Icon(tile,({None='close',Theme='palette',Arod='orbit',Ember='sun',GIF='pulse',Add='add',Image='photo',Video='monitor'})[kind],15,colors.TEXT)
         glyph.Position=UDim2.new(.5,-9,.5,-9)
-        if kind=='Theme' or kind=='Ember' or kind=='Image' or kind=='Arod' or kind=='GIF' then
+        if kind~='None' and kind~='Add' then
             local thumbnail=make(tile,'ImageLabel','Preview',UDim2.new(),full)
             thumbnail.ZIndex,thumbnail.ScaleType=3,Enum.ScaleType.Crop
             local corner=tile.UICorner:Clone()
@@ -8365,12 +8468,13 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         if lastImage~=state.Image then
             lastImage=state.Image
             local id=ui.MediaId(state.Image,'Image')
+            tiles.Image.Caption.Text=state.Image:match('^https://') and ui.MediaId(state.Image,'GIF') and 'GIF' or 'Image'
             ui.IconImage(tiles.Image.Preview,id and (id:match('^%d+$') and 'rbxassetid://'..id or id) or '')
         end
         track.CanvasSize=offset(x,0)
     end
     if ui.WebMedia then ui.IconImage(tiles.Ember.Preview,ui.Artwork..'Ember.png') end
-    applyBackdrop=backdrop(frame,lib,prefs,hint,tiles,win)
+    applyBackdrop=backdrop(frame,lib,prefs,hint,tiles,win,page,root)
     slider(bg,'PanelOpacity','Panel opacity','Panels, tabs and buttons','sun','%')
     slider(bg,'GuiTransparency','GUI transparency','Window, artwork and tabs','sun','%')
     slider(bg,'BackgroundStrength','Background strength','Image visibility','photo','%')
