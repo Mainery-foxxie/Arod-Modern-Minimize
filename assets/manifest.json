@@ -1,0 +1,187 @@
+{
+  "library": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/Arod.luau",
+  "examples": {
+    "Modern": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/examples/Modern.client.luau",
+    "Minimize": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/examples/Minimize.client.luau"
+  },
+  "images": {
+    "Ember.png": {
+      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png",
+      "sha256": "6e5cbdeb4f4c311fa2df4f2818a2349ee2021d179d2092105208ac51fc157fe8",
+      "bytes": 153671,
+      "width": 384,
+      "height": 264
+    },
+    "Lanterns-Wallpaper.gif": {
+      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns-Wallpaper.gif",
+      "sha256": "2aeae91a66c01c7927820be15490a0e10ff51964c6a62b630ef0507af194242f",
+      "bytes": 2158517,
+      "width": 400,
+      "height": 248,
+      "frames": 50,
+      "duration_ms": 3340
+    },
+    "Lanterns.gif": {
+      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns.gif",
+      "sha256": "5609c4118a0df94b3b0f17023ebc1383bead476591d820ee03e740b0770447ec",
+      "bytes": 348903,
+      "width": 96,
+      "height": 60,
+      "frames": 50,
+      "duration_ms": 3340
+    },
+    "ThemeBanners.png": {
+      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/ThemeBanners.png",
+      "sha256": "32da66206a37ea0b1d2358ca42d39888985c2b7b653c7a71c2d4931ce4180931",
+      "bytes": 244431,
+      "width": 720,
+      "height": 300
+    }
+  },
+  "icons": {
+    "lucide-home": "rbxassetid://10723407389",
+    "lucide-check": "rbxassetid://10709790644",
+    "lucide-chevron-down": "rbxassetid://10709790948",
+    "lucide-chevron-up": "rbxassetid://10709791523",
+    "lucide-minus": "rbxassetid://10734896206",
+    "lucide-palette": "rbxassetid://10734910430",
+    "lucide-plus": "rbxassetid://10734924532",
+    "lucide-search": "rbxassetid://10734943674",
+    "lucide-settings": "rbxassetid://10734950309",
+    "lucide-x": "rbxassetid://10747384394"
+  },
+  "cursors": {
+    "GlitchyGlow": "rbxassetid://109237646553064",
+    "Glitch": "rbxassetid://137064778284738",
+    "GlitchyOutline": "rbxassetid://100747681027577",
+    "SmallGlitch": "rbxassetid://115837731276292",
+    "Glow": "rbxassetid://111303583666486",
+    "CenteredGlow": "rbxassetid://117156608404145",
+    "InsideGlow": "rbxassetid://82284124866450",
+    "Outline": "rbxassetid://137779358107707",
+    "CenteredOutline": "rbxassetid://107008327010804",
+    "InsideOutline": "rbxassetid://89472362438218",
+    "GradientTop": "rbxassetid://125702466733350",
+    "GradientBottom": "rbxassetid://78860595216966",
+    "Normal3D": "rbxassetid://105926903515772",
+    "Blurred3D": "rbxassetid://110410299371403",
+    "Metallic3D": "rbxassetid://136384212097552",
+    "Pointer": "rbxassetid://111611945515467"
+  },
+  "banners": {
+    "Roblox": {
+      "x": 0,
+      "y": 0,
+      "w": 180,
+      "h": 60
+    },
+    "Roblox 2008": {
+      "x": 180,
+      "y": 0,
+      "w": 180,
+      "h": 60
+    },
+    "Sir Meme": {
+      "x": 360,
+      "y": 0,
+      "w": 180,
+      "h": 60
+    },
+    "Olemad": {
+      "x": 540,
+      "y": 0,
+      "w": 180,
+      "h": 60
+    },
+    "MIRKO KING": {
+      "x": 0,
+      "y": 60,
+      "w": 180,
+      "h": 60
+    },
+    "darkModz": {
+      "x": 180,
+      "y": 60,
+      "w": 180,
+      "h": 60
+    },
+    "Poison Scripts": {
+      "x": 360,
+      "y": 60,
+      "w": 180,
+      "h": 60
+    },
+    "vaehz": {
+      "x": 540,
+      "y": 60,
+      "w": 180,
+      "h": 60
+    },
+    "ZeroDetections": {
+      "x": 0,
+      "y": 120,
+      "w": 180,
+      "h": 60
+    },
+    "WEAO": {
+      "x": 180,
+      "y": 120,
+      "w": 180,
+      "h": 60
+    },
+    "Voxlis": {
+      "x": 360,
+      "y": 120,
+      "w": 180,
+      "h": 60
+    },
+    "Inject Today": {
+      "x": 540,
+      "y": 120,
+      "w": 180,
+      "h": 60
+    },
+    "Pulsery": {
+      "x": 0,
+      "y": 180,
+      "w": 180,
+      "h": 60
+    },
+    "Rscripts": {
+      "x": 180,
+      "y": 180,
+      "w": 180,
+      "h": 60
+    },
+    "ScriptBlox": {
+      "x": 360,
+      "y": 180,
+      "w": 180,
+      "h": 60
+    },
+    "Roblox Scripts": {
+      "x": 540,
+      "y": 180,
+      "w": 180,
+      "h": 60
+    },
+    "HaxHell": {
+      "x": 0,
+      "y": 240,
+      "w": 180,
+      "h": 60
+    },
+    "Roblox Offsets": {
+      "x": 180,
+      "y": 240,
+      "w": 180,
+      "h": 60
+    },
+    "Vermillion": {
+      "x": 360,
+      "y": 240,
+      "w": 180,
+      "h": 60
+    }
+  }
+}
