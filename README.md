@@ -14,9 +14,22 @@ Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`,
 
 **User Info → Profile** shows the account age in days, an estimated join date in UTC, and the executor name and version. Scroll down to **HWID**. **Show** reveals the hardware ID until you hide it, leave the profile, close the window or switch apps. **Copy** writes it to the system clipboard without revealing it. Arod keeps it out of saved settings and network requests. Clipboard history may retain a copy.
 
-**Copy username**, **Copy ID**, **Copy JSON** and the copy buttons in the settings reference use `setclipboard`. Export JSON before restarting to keep your settings. Media links, including query strings, are part of exported settings. Remove private links before sharing a profile.
+**Copy username**, **Copy ID**, **Copy JSON** and the copy buttons in the settings reference use `setclipboard`. Saved and exported files can contain media links, including query strings. Remove private links before sharing a file.
 
 Use the arrow next to **Close** to shrink the Modern window to a 27 px title bar. Drag the bar to move it. Click the same arrow to restore your previous window size. Click **General** on Main or a section heading in **Appearance** to fold its controls. Search opens the section containing the result. Hover over **Notifications** to try the tooltip.
+
+### Controls and themes
+
+Real saves two independent sets of JSON files in its workspace. You can give a control profile and a theme the same name.
+
+| Where to save | Folder | Contents |
+| --- | --- | --- |
+| **Config** or **JSON Editor** | `Arod UI/Configs` | Notifications, volume, quality, alerts, display name, shortcut, music preferences and account visibility |
+| **Appearance → Saved themes** | `Arod UI/Themes` | Palette, wallpaper, icons, fonts, layout, motion and cursor appearance |
+
+**Auto load config** restores controls only. To change the look, use **Appearance → Saved themes → Open folder**. Use **Save** for a new theme and **Update** to replace an existing one. The **Save icon** button updates the named theme.
+
+For an older combined export, paste the original JSON into **JSON Editor → Import as new** for the controls. Paste it into **Saved themes → Import → Apply theme** for the appearance, then give the theme a name and select **Save**. Either import leaves the other settings unchanged. To move to another PC, copy `Arod UI` into the new Real workspace. See below for converted video loops.
 
 ### Animated backgrounds
 
@@ -61,7 +74,7 @@ end)
 Library:Start()
 ```
 
-The editor download already includes `ReplicatedStorage.Arod`. Create your windows before `Start()`. The module uses its containing ScreenGui or creates `ArodUI` in the local player's PlayerGui. `Library.Gui` gives you that ScreenGui. Profile storage lasts for the current session; export JSON to keep a copy. The raw source link is a download for a client ModuleScript. To freeze a version, replace `main` in raw links with a commit SHA.
+The editor download already includes `ReplicatedStorage.Arod`. Create your windows before `Start()`. The module uses its containing ScreenGui or creates `ArodUI` in the local player's PlayerGui. `Library.Gui` gives you that ScreenGui. In Studio, profile storage lasts for the current session; export controls and themes separately to keep a copy. The raw source link is a download for a client ModuleScript. To freeze a version, replace `main` in raw links with a commit SHA.
 
 ### Collapsible sections and toggle help
 

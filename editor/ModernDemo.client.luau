@@ -629,13 +629,13 @@ end
 local function formatted(text)
     local data = http:JSONDecode(text)
     local lines = {}
-    local keys={"name","notifications","volume","quality","alerts","shortcut","theme","icon","savedIcons","appearance"}
+    local keys={"name","notifications","volume","quality","alerts","shortcut","preferences","theme","icon","savedIcons","appearance"}
     for key in pairs(data) do if not table.find(keys,key) then table.insert(keys,key) end end
     for _,key in ipairs(keys) do
         if data[key] ~= nil then
             local value=data[key]
             local encoded=http:JSONEncode(value)
-            if key=='appearance' and type(value)=='table' and next(value) then
+            if (key=='appearance' or key=='preferences') and type(value)=='table' and next(value) then
                 local fields={}
                 for field,setting in value do
                     table.insert(fields,'    '..http:JSONEncode(field)..': '..http:JSONEncode(setting))
@@ -897,7 +897,7 @@ local function build()
     local Window = Library:CreateWindow('Arod','Modern',{icon='orbit',hideOnClose=true,motionAnchor=motionAnchor})
     local main = Window:CreateFolder("Main", "settings")
     local configs = Window:CreateFolder("Settings", "gear", true)
-    local cfg = Library:CreateConfig("ArodDemo", "Default")
+    local cfg = Library:CreateConfig(Library.UI.ControlFolder, 'Default')
     local function report(key)
         return function(value)
             print("Arod", key, if type(value) == "table" then table.concat(value, ", ") else tostring(value))
@@ -1059,17 +1059,16 @@ local function build()
         preview.BackgroundColor3 = Library:ThemeColors().ACCENT
         syncPicker(preview.BackgroundColor3)
     end
-    bind('theme',theme,'Violet')
+    theme:Set('Violet')
     appearance=buildAppearance(Library,configs,main,tabs,theme,function(group) switch(group) end,formatted,colorPicker,Window)
-    bind('appearance',appearance,appearance.Defaults)
-    local list
+    appearance:Set(appearance.Defaults)
+    cfg:Register('preferences',appearance.Preferences,appearance.Preferences:Get())
     local custom = configs:CustomIcon(function(source,icons)
-        return cfg:SaveIcons(list:Get(),source,icons)
+        return appearance:SaveIcons(source,icons)
     end)
+    theme.icons=custom
     page.CustomIcon.LayoutOrder=5
     custom.Box.Parent.Parent.LayoutOrder=6
-    cfg:Register("icon",custom,"")
-    cfg:Register("savedIcons",custom.Saved,{})
     local strip = page.SavedIcons
     local function fitIcons()
         strip.Size = UDim2.new(1,0,0,strip.CanvasSize.X.Offset>0 and 52 or 0)
@@ -1077,10 +1076,17 @@ local function build()
     strip:GetPropertyChangedSignal('CanvasSize'):Connect(fitIcons)
     fitIcons()
     collect("Appearance")
-    if #cfg:List()==0 then assert(cfg:SaveAs("Default")) end
-    if cfg:GetAutoLoad() then cfg:Load() end
+    local names=cfg:List()
+    if #names==0 and not cfg:ReadCode('Default') then
+        local ok,err=cfg:SaveAs('Default')
+        if not ok then Library:Notify({Title='Config unavailable',Content=err}) end
+    elseif not table.find(names,cfg:Current()) then cfg:SetCurrent(names[1]) end
+    if cfg:GetAutoLoad() then
+        local ok,err=cfg:Load()
+        if not ok then Library:Notify({Title='Could not load config',Content=err}) end
+    end
     local current,count = header('ConfigSummary','')
-    list = cfg:CreateManager(configs,{title="Selected config",icons=false})
+    local list = cfg:CreateManager(configs,{title="Selected config",icons=false})
     local function updateSummary()
         current.Text = 'Current: '..(cfg:Current() or 'None')
         count.Text = #list.Model.items..' saved'
@@ -1088,7 +1094,7 @@ local function build()
     local renderList = list.Model.onChange
     list.Model.onChange = function() renderList(); updateSummary() end
     updateSummary()
-    configs:Label("Auto load restores your config this session. Copy the JSON to keep it after Play stops.")
+    configs:Label(Library.UI.Persistent and 'Controls: Arod UI/Configs. Save the look separately in Appearance → Saved themes.' or 'Controls and themes are separate. Export each JSON to keep it after Play stops.')
     collect("Config")
     local profiles=configs:ConfigList('Saved profile',cfg:List(),{
         headerName='EditorProfiles',selectOnly=true,onRefresh=function() return cfg:List() end,
@@ -1189,7 +1195,8 @@ local function build()
         if not editing or profiles:Get()~=editing then status('Select a profile and press Edit before saving.'); return end
         local ok,err=cfg:SaveCode(editing,doc:Get(),original)
         if not ok then status(err); return end
-        original,draft=cfg:ReadCode(editing),doc:Get()
+        original=cfg:ReadCode(editing)
+        draft=formatted(original); doc:Set(draft)
         list:SetItems(cfg:List()); list:Set(editing)
         editorState(); status('Saved and applied '..editing..'.')
     end)
@@ -1208,9 +1215,9 @@ local function build()
         list:SetItems(cfg:List()); list:Set(name)
         profiles:SetItems(cfg:List()); profiles:Set(name)
         editing,original=name,cfg:ReadCode(name)
-        draft=doc:Get()
+        draft=formatted(original); doc:Set(draft)
         editorState()
-        status("Loaded "..name..". Original profiles kept.")
+        status(data.theme and 'Controls loaded. Import the original JSON in Saved themes for its look.' or 'Loaded '..name..'. Original profiles kept.')
         if notifications:Get() then Library:Notify({Title="Profile imported",Content=name,Icon="check"}) end
     end)
     configs:ButtonRow(Library.UI.CanCopy and 'Copy JSON' or 'Select all',function()

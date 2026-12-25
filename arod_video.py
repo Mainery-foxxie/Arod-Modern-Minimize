@@ -1,5 +1,6 @@
 """Convert Arod's queued MP4 and WebM files to short, silent GIFs locally."""
 import argparse
+from contextlib import suppress
 import hashlib
 import os
 from pathlib import Path
@@ -62,12 +63,15 @@ def main():
             if not re.fullmatch('[0-9a-f]{64}', job.stem) or not job.is_file():
                 continue
             try:
-                convert(job, ffmpeg)
-                print('Loop ready:', job.stem[:8], flush=True)
+                if not job.with_suffix('.gif').is_file():
+                    convert(job, ffmpeg)
+                    print('Loop ready:', job.stem[:8], flush=True)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 print('Conversion failed:', job.stem[:8], type(exc).__name__, flush=True)
             finally:
-                job.unlink(missing_ok=True)
+                # Windows may still hold the request open. Retry cleanup on the next scan.
+                with suppress(PermissionError):
+                    job.unlink(missing_ok=True)
         if args.once:
             return
         time.sleep(.5)

@@ -3,6 +3,10 @@ return function(lib, marker)
     local ui=lib.UI
     local palette=assert(lib.Gui:FindFirstChild('ThemeSwatches',true),'Unlock the editor first')
     local page=palette.Parent
+    local controls=game:GetService('HttpService'):JSONDecode(page.CodeEditor.Viewport.JSON.Text)
+    assert(controls.theme==nil and controls.appearance==nil and controls.icon==nil and controls.savedIcons==nil,'Style fields in controls JSON')
+    assert(type(controls.notifications)=='boolean' and type(controls.volume)=='number','Missing controls')
+    assert(type(controls.preferences)=='table' and controls.preferences.Background==nil,'Invalid control preferences')
     local bar=page.Parent.TitleBar
     assert(bar.Collapse:FindFirstChild('Arrow') and bar.Collapse.Arrow.Image=='rbxassetid://6031094670','Missing minimize arrow')
     for _,key in {'Background','Music','Animations','Interface','Navigation','Window','Cursor','Customization','SavedThemes'} do

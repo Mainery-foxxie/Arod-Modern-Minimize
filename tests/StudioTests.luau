@@ -75,7 +75,7 @@ return function(lib, gui, userPage)
 			test(source.Mode.Value.Text=='File' and source.Choose.Visible and not source.URL.Visible and not source.Add.Visible,'music starts in file mode')
 			test(controls.Status.Text=='No music added yet.' and not title.MusicVisualizer.Visible and not frame:FindFirstChild('MusicPlayer'),'no player, bars or song on first open')
 			test(controls.MusicVolume.Control.Value.Text=='50%' and controls.MusicOnlyFocused.SwitchTrack.Thumb.Position.X.Scale==0 and controls.MusicTitlebarVisualizer.SwitchTrack.Thumb.Position.X.Scale==1,'music preference defaults')
-			local musicPrefs=game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).appearance
+			local musicPrefs=game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).preferences
 			test(musicPrefs.MusicTrack=='' and musicPrefs.MusicSource=='File' and #musicPrefs.MusicLibrary==0 and musicPrefs.MusicVolume==50 and not musicPrefs.MusicOnlyFocused and musicPrefs.MusicTitlebarVisualizer,'empty music library and defaults exported')
 		end
 		test(navbarIcon:FindFirstChild('Edge') and navbarIcon.Edge.Position==UDim2.fromOffset(5,9),'navbar icon indicates the initial left edge')
@@ -96,7 +96,8 @@ return function(lib, gui, userPage)
 		test(mirko.ImageRectOffset==Vector2.new(0,60) and mirko.ImageRectSize==Vector2.new(180,60),'MIRKO KING uses its own banner region')
 		test(gallery.GIF.Checkmark.Visible and not gallery.Ember.Checkmark.Visible and frame.Backdrop.Artwork.ImageContent.Object,'GIF is the active editor background')
 		test(frame.Backdrop.Artwork.ScaleType==Enum.ScaleType.Crop,'the default GIF still fills the window')
-		test(game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).appearance.Background=='GIF','the animated background is saved in profiles')
+		local controlsJSON=game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text)
+		test(not controlsJSON.appearance and not controlsJSON.theme and not controlsJSON.icon and not controlsJSON.savedIcons,'controls exclude themes and icons')
 		test(gallery.GIF.Preview.ImageContent.Object==frame.Backdrop.Artwork.ImageContent.Object,'selected GIF and wallpaper share the animation')
 		test(gallery.Video.Preview.Movie.Looped and gallery.Video.Preview.Movie.Volume==0,'video list preview loops silently')
 		for _,tile in {gallery.Ember,gallery.Arod,gallery.Image,gallery.GIF,gallery.Theme,gallery.Video} do
@@ -189,11 +190,11 @@ return function(lib, gui, userPage)
 		end
 		test(frame.Parent.Reopen.UICorner.CornerRadius==UDim.new(0,8) and math.abs(shape.Control.SelectionBubble.Position.X.Scale-1/3)<.001,'launcher starts as a rounded square')
 		test(shape.Symbol.Preview.UICorner.CornerRadius==UDim.new(0,4),'the small preview mirrors the rounded launcher')
-		test(game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).appearance.ReopenIconShape=='Rounded','launcher shape appears in profile JSON')
+		test(controlsJSON.preferences.ReopenIconShape==nil,'launcher shape belongs to the theme')
 		local image=window.Rows:FindFirstChild('ReopenImage')
 		test(image and image.Control.Asset.Text=='Lanterns.gif' and image.Control.Reset.AbsoluteSize.X>=44,'bundled reopen GIF can be cleared')
 		test(image.Control.Asset.TextXAlignment==Enum.TextXAlignment.Left and image.Control.Asset.AbsoluteSize.Y>=44 and image.Control.Asset.AbsoluteSize.X>=150,'reopen field leaves room for links')
-		test(game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).appearance.ReopenImage=='Lanterns.gif','the local GIF uses a portable profile value')
+		test(controlsJSON.preferences.ReopenImage==nil,'launcher GIF belongs to the theme')
 		local gif=require(game.ReplicatedStorage.ReopenGif)
 		test(gif.source('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns.gif')==gif.bundled,'public launcher link uses the bundled GIF')
 		test(gif.isLink('https://cdn.discordapp.com/attachments/1/2/name.gif?ex=abcd&hm=123') and not gif.isLink('https://unknown.example/a.gif'),'signed GIF links use approved hosts')
@@ -208,7 +209,7 @@ return function(lib, gui, userPage)
 		local transparency=userPage.Appearance.Background.Rows.GuiTransparency
 		test(transparency and transparency.Control and transparency.Control.Value,'GUI transparency control exists')
 		local transparencyValue=transparency.Control.Value
-		test(transparencyValue.Text=='0%' and game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).appearance.GuiTransparency==0,'transparency is exported and defaults to zero')
+		test(transparencyValue.Text=='0%' and controlsJSON.preferences.GuiTransparency==nil,'transparency defaults to zero and stays out of controls')
 		local pageShown,appearanceShown=userPage.Visible,userPage.Appearance.Visible
 		userPage.Visible,userPage.Appearance.Visible=true,true
 		task.wait()
@@ -265,8 +266,8 @@ return function(lib, gui, userPage)
 		test(stationary and avatar.AbsolutePosition==anchor and avatar.PrivateIcon.Visible and avatar.Image=='' and not avatar.Initial.Visible,'hiding again restores the lock in place and clears the avatar')
 		test(userPage.UserInfo.Username.Text=='@'..game.Players.LocalPlayer.Name,'full username stays in User Info')
 		local exported=userPage.CodeEditor.Viewport.JSON.Text
-		test(game.HttpService:JSONDecode(exported).appearance.ShowAccountProfile==false,'profile visibility is opt-in in exported settings')
-		test(exported:find('\n    "Background":',1,true),'appearance fields have separate JSON lines')
+		test(game.HttpService:JSONDecode(exported).preferences.ShowAccountProfile==false,'profile visibility is opt-in in exported settings')
+		test(exported:find('\n    "MusicVolume":',1,true),'control preferences have separate JSON lines')
 		local transfer=userPage.Appearance.SavedThemes.Rows.Transfer
 		local editor=transfer:FindFirstChild('CodeEditor')
 		test(editor and editor.Gutter and editor.Viewport.Syntax.RichText,'theme editor shows line numbers and colored JSON')

@@ -1610,9 +1610,10 @@ local function revealSection(row)
 	local node = row
 	while node and node ~= _gui do
 		local section = sections[node]
-		if section then section:SetCollapsed(false, true); return end
+		if section then section:SetCollapsed(false, true); return true end
 		node = node.Parent
 	end
+	return false
 end
 
 -- Go to a result: its window comes to the front and opens if it was collapsed, the folder it is in opens, the list
@@ -1620,6 +1621,7 @@ end
 -- before the list scrolls (the rows have not moved to where they will be until then).
 local function _searchJump(w: any, e: any)
 	if w.closed then return end
+	if w.resizing then w.pendingJump=e; return end
 	w.front()
 	local opening = false
 	if w.isCollapsed() then w.expand(); opening = true end
@@ -1628,7 +1630,7 @@ local function _searchJump(w: any, e: any)
 		opening = true
 	end
 	if e.folder and not e.folder.isOpen() then e.folder.open(); opening = true end
-	revealSection(e.row)
+	if revealSection(e.row) then opening = true end
 	local function arrive()
 		if w.closed then return end
 		if not e.window and e.row:IsDescendantOf(w.scroll) then _scrollToRow(w.scroll, e.row) end
@@ -2412,6 +2414,8 @@ local function iconImage(image,value,display)
         if not display then return end
         local loaded=false
         local ok=pcall(function()
+            -- A hidden preview can keep PreloadAsync waiting even after the file has loaded.
+            if ContentProvider:GetAssetFetchStatus(uri)==Enum.AssetFetchStatus.Success then loaded=true; return end
             ContentProvider:PreloadAsync({uri},function(_,status)
                 loaded=status==Enum.AssetFetchStatus.Success
             end)
@@ -2611,6 +2615,7 @@ local function buildSection(parent,name,caption,order,target)
 	if target then
 		function section:AddToggle(label,help,default,callback,icon)
 			local control=target:Toggle(label,default,callback,icon)
+			control.Row:SetAttribute('Panel',true)
 			control.Row.Parent=rows
 			bindTooltip(control.Row,help)
 			return control
@@ -2862,7 +2867,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	local reusable = modern and _opts and _opts.hideOnClose
 	local titleH = modern and 46 or T.TITLE_H
 	local compactH=27
-	local collapsed,busy=false,false
+	local collapsed=false
 	local fullSize
 	local function motion(obj, props)
 		if not moving() then
@@ -3176,7 +3181,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		return _fitWindowHeight(layout.AbsoluteContentSize.Y, winData.top, screen and screen.Y or 0, _WIN_FIT)
 	end
 	local function refit()
-		if not collapsed and not busy and not winData.closed then
+		if not collapsed and not winData.resizing and not winData.closed then
 			local goal = UDim2.new(0, winData.w, 0, fitHeight())
 			if modern and winData.shown then
 				if goal ~= winData.target then motion(frame,{Size=goal}) end
@@ -3201,7 +3206,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 			end
 			winData.target = goal
 			frame.Position = UDim2.new(0,x,0,WIN_Y)
-			if busy then return end
+			if winData.resizing then return end
 			if winData.openOnPlace then
 				winData.openOnPlace = nil
 				frame.Size = goal
@@ -3223,7 +3228,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	local function moveWindow(x,y)
 		settle()
 		local room = _gui.AbsoluteSize
-		local compact=modern and collapsed and not busy
+		local compact=modern and collapsed and not winData.resizing
 		if room.X > 0 then x = math.clamp(x,0,math.max(0,room.X-(compact and frame.AbsoluteSize.X or winData.w))) end
 		if room.Y > 0 then
 			local h = compact and compactH or modern and fitHeight(0) or (collapsed and titleH or math.max(titleH,frame.AbsoluteSize.Y))
@@ -3238,10 +3243,10 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	end)
 
 	local function setCollapsed(value: boolean)
-		if busy or collapsed==value or winData.closed then return end
+		if winData.resizing or collapsed==value or winData.closed then return end
 		collapsed = value
 		if modern then
-			busy=true
+			winData.resizing=true
 			local function resize(size)
 				if not moving() then frame.Size=size; return end
 				local timing=TweenInfo.new(.5/speed,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
@@ -3264,9 +3269,16 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 			if not value then compactTitle(false) end
 			resize(winData.target)
 			if not frame.Parent then return end
+			if not value and winData.target.Y.Offset>fitHeight() then
+				winData.target=UDim2.fromOffset(winData.target.X.Offset,fitHeight())
+			end
 			frame.Size=winData.target
-			busy=false
+			winData.resizing=false
 			winData.syncContent()
+			if winData.pendingJump then
+				task.defer(_searchJump,winData,winData.pendingJump)
+				winData.pendingJump=nil
+			end
 			return
 		end
 		if collapsed then
@@ -3305,7 +3317,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 			or i.UserInputType == Enum.UserInputType.Touch
 		then
 			bringToFront()
-			if dragging or closing or busy then return end
+			if dragging or closing or winData.resizing then return end
 			settle()
 			dragging  = i
 			dragStart = i.Position
@@ -3471,7 +3483,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 			for _, mark in marks do mark.BackgroundColor3 = T.ACCENT end
 		end)
 		resize.DragContinue:Connect(function(point)
-			if collapsed or busy or not offset then return end
+			if collapsed or winData.resizing or not offset then return end
 			local room = _gui.AbsoluteSize - frame.AbsolutePosition
 			local size = point + offset
 			local w = math.min(math.max(420,math.round(size.X)),math.max(1,room.X))
@@ -3489,7 +3501,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		-- Negative page heights can draw back over the title during a resize.
 		function winData.syncContent()
 			local show = not collapsed and frame.Size.Y.Offset > titleH + 46
-			grip.Visible = show and not busy and frame.Size == winData.target
+			grip.Visible = show and not winData.resizing and frame.Size == winData.target
 			sidebar.Visible, heading.Visible = show, show
 			if current then current.body.Visible = show end
 		end
@@ -3738,7 +3750,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		fitTitle(winData.w)
 		if modern and collapsed then
 			winData.target=minimizedSize()
-			if not busy then
+			if not winData.resizing then
 				frame.Size=winData.target
 				moveWindow(frame.Position.X.Offset,frame.Position.Y.Offset)
 			end
@@ -5293,8 +5305,9 @@ local function _newConfigStore(folder, fs)
 			if ok and type(files) == "table" then
 				for _, p in ipairs(files) do
 					local base = tostring(p):match("([^/\\]+)$")
-					if base and base:lower():sub(-5) == ".json" then
-						names[#names + 1] = base:sub(1, -6)
+					local name = base and base:lower():sub(-5) == '.json' and base:sub(1,-6)
+					if name and name~='' and _cleanConfigName(name)==name then
+						names[#names + 1] = name
 					end
 				end
 			end
@@ -5412,6 +5425,41 @@ local function _newConfigStore(folder, fs)
 end
 -- #endregion store
 
+-- Only the two editor folders use Real's filesystem. Other library instances retain their session store.
+local editorRoot='Arod UI'
+local controlFolder=editorRoot..'/Configs'
+local themeFolder=editorRoot..'/Themes'
+local sessionFiles={isfolder=isfolder,makefolder=makefolder,isfile=isfile,readfile=readfile,
+    writefile=writefile,listfiles=listfiles,delfile=delfile}
+local persistent=true
+for key in sessionFiles do
+    if type(env[key])~='function' then persistent=false; break end
+end
+local function openStore(folder)
+    if persistent and (folder==controlFolder or folder==themeFolder) then
+        local ok=pcall(function() if not env.isfolder(folder) then env.makefolder(folder) end end)
+        if not ok then warn('Arod could not open its workspace folder: '..folder) end
+        return _newConfigStore(folder,env)
+    end
+    return _newConfigStore(folder,sessionFiles)
+end
+Lib.UI.ControlFolder,Lib.UI.Persistent=controlFolder,persistent
+Lib.UI.ThemeStore=function() return openStore(themeFolder) end
+Lib.UI.CleanName=_cleanConfigName
+
+local function normalizeIcons(d)
+    if d.icon==nil or d.icon=='' then d.icon=d.reopenIcon or '' end
+    if not iconSource(d.icon) and not table.find({'','spark','pulse','prism','orbit','house','random'},d.icon) then return false,'Invalid icon' end
+    if d.savedIcons==nil then d.savedIcons=iconSource(d.icon) and {d.icon} or {} end
+    if type(d.savedIcons)~='table' or #d.savedIcons>8 then return false,'Invalid icon list' end
+    for k,v in pairs(d.savedIcons) do
+        if type(k)~='number' or k%1~=0 or k<1 or k>#d.savedIcons or not iconSource(v) then return false,'Invalid saved icon' end
+    end
+    d.reopenIcon=nil
+    return true
+end
+Lib.UI.NormalizeIcons=normalizeIcons
+
 -- ============================================================
 -- CONFIG SYSTEM  (Rayfield-style)
 --
@@ -5441,10 +5489,8 @@ function Lib:CreateConfig(folderName: string, fileName: string)
 	-- the config that Save() / Load() use (nil once it has been deleted from the list)
 	local currentName = _cleanConfigName(fileName or "config.json")
 	if currentName == "" then currentName = "config" end
-	local store = _newConfigStore(CFG_FOLDER, {
-		isfolder = isfolder, makefolder = makefolder, isfile = isfile, readfile = readfile,
-		writefile = writefile, listfiles = listfiles, delfile = delfile,
-	})
+	local store = openStore(CFG_FOLDER)
+	local controlsOnly=CFG_FOLDER==controlFolder
 
 	-- AUTO LOAD: while it is on, the config you load, save or create is remembered between runs, and the
 	-- next run starts with it as the current config (so Config:Load() puts it on the controls)
@@ -5558,8 +5604,10 @@ function Lib:CreateConfig(folderName: string, fileName: string)
 		warn("[455Hub Config] Save failed:", err)
 	end
 
+	local validateCode
 	-- Load saved values and apply to refs; falls back to defaults
 	function Config:Load()
+		if controlsOnly and currentName then return self:LoadFrom(currentName) end
 		if not _canUseFiles() or not currentName then
 			for _, entry in pairs(_entries) do
 				if entry.ref and entry.ref.Set and entry.default ~= nil then
@@ -5580,6 +5628,7 @@ function Lib:CreateConfig(folderName: string, fileName: string)
 			end
 		end
 		_apply(data)
+		return
 	end
 
 	-- Reset all to defaults and delete the saved file
@@ -5624,7 +5673,13 @@ function Lib:CreateConfig(folderName: string, fileName: string)
 	function Config:LoadFrom(name)
 		local text, err = store.read(name)
 		if not text then return false, err end
-		local ok, data = pcall(function() return HttpService:JSONDecode(text) end)
+		local ok,data
+		if controlsOnly then
+			ok,data=validateCode(text,true)
+			if not ok then return false,data end
+		else
+			ok,data=pcall(function() return HttpService:JSONDecode(text) end)
+		end
 		if not ok or type(data) ~= "table" then return false, "Config file is damaged" end
 		_apply(data)
 		_setCurrent(_cleanConfigName(name))
@@ -5784,6 +5839,7 @@ function Lib:CreateConfig(folderName: string, fileName: string)
 	end
 
 	function Config:SaveIcons(name,source,icons)
+        if controlsOnly then return false,'Save icons in a theme.' end
         if not name then return false,'Select a profile first.' end
         local raw,err=store.read(name)
         if not raw then return false,err end
@@ -5794,31 +5850,34 @@ function Lib:CreateConfig(folderName: string, fileName: string)
     end
     function Config:ExportCode() return _encode() end
 	function Config:ReadCode(name) return store.read(name) end
-	local function validateCode(text)
-		if type(text)~="string" or #text>4096 then return false,"Invalid config code" end
+	validateCode=function(text,fromDisk)
+		if type(text)~="string" or #text>(fromDisk and 32768 or 4096) then return false,"Invalid config code" end
 		local ok,d=pcall(function() return HttpService:JSONDecode(text) end)
 		if not ok or type(d)~="table" or type(d.notifications)~="boolean" or type(d.volume)~="number" or not (d.volume>=0 and d.volume<=100)
 			or not table.find({"Low","Medium","High"},d.quality) or type(d.alerts)~="table" or #d.alerts>2
-			or type(d.name)~="string" or #d.name>256 or type(d.theme)~='string' or not Lib:ThemeColors(d.theme) then return false,"Invalid config code" end
+			or type(d.name)~="string" or #d.name>256 then return false,"Invalid config code" end
+		if controlsOnly then
+			-- A legacy export can be imported separately in either editor.
+			local entry=_entries.preferences
+			if entry and d.preferences==nil and type(d.appearance)=='table' then
+				d.preferences=entry.ref:Extract(d.appearance)
+			end
+			for key in d do if not _entries[key] then d[key]=nil end end
+		else
+			if type(d.theme)~='string' or not Lib:ThemeColors(d.theme) then return false,'Invalid theme' end
+			local valid,reason=normalizeIcons(d)
+			if not valid then return false,reason end
+		end
 		for key,entry in _entries do
 			if d[key]~=nil and entry.ref and entry.ref.Validate and not entry.ref:Validate(d[key]) then return false,'Invalid '..key end
 		end
 		local seen={}
 		for k,v in pairs(d.alerts) do
-			if type(k)~="number" or k<1 or k>#d.alerts or not table.find({"Friends","Messages","Events"},v) or seen[v] then return false,"Invalid alerts" end
+			if type(k)~="number" or k%1~=0 or k<1 or k>#d.alerts or not table.find({"Friends","Messages","Events"},v) or seen[v] then return false,"Invalid alerts" end
 			seen[v]=true
 		end
-		if d.icon==nil or d.icon=='' then d.icon=d.reopenIcon or '' end
-        if not iconSource(d.icon) and not table.find({'','spark','pulse','prism','orbit','house','random'},d.icon) then return false,'Invalid icon' end
-        if d.savedIcons==nil then d.savedIcons=iconSource(d.icon) and {d.icon} or {} end
-        if type(d.savedIcons)~='table' or #d.savedIcons>8 then return false,'Invalid icon list' end
-        for k,v in pairs(d.savedIcons) do
-            if type(k)~='number' or k<1 or k>#d.savedIcons or not iconSource(v) then return false,'Invalid saved icon' end
-        end
-        d.reopenIcon=nil
-        text=HttpService:JSONEncode(d)
         if d.shortcut~=nil and (type(d.shortcut)~="table" or (d.shortcut.__type~="Unbound" and typeof(_deserialize(d.shortcut))~="EnumItem")) then return false,"Invalid shortcut" end
-		return true,text
+		return true,fromDisk and d or HttpService:JSONEncode(d)
 	end
 	function Config:SaveCode(name,text,original)
 		local ok,code=validateCode(text)
@@ -6484,7 +6543,8 @@ local choices = {
     NavbarPosition={'Top','Bottom','Left','Right'}, ReopenIconShape={'Square','Rounded','Circle'},
 }
 if gif then table.insert(choices.Background,'GIF') end
-local saved = {}
+-- Music and account visibility belong to the control profile, even though their widgets are here.
+local preferenceKeys={'MusicSource','MusicTrack','MusicLibrary','MusicVolume','MusicOnlyFocused','MusicTitlebarVisualizer','ShowAccountProfile'}
 local function variableName(key)
     return '--'..(key=='TEXT' and 'fg' or key:gsub('(%l)(%u)','%1-%2'):gsub('_','-'):lower())
 end
@@ -6979,7 +7039,7 @@ local function livePreview(panel,ui)
     return preview,scale,paintPreview
 end
 
-local function themeEditor(frame,ui,show,openPicker,change,theme,snapshot,restore,commit)
+local function themeEditor(frame,ui,show,openPicker,change,theme,snapshot,restore,store,readTheme,commit)
     local overlay,panel,list,heading=dialog(frame,ui,'ThemeEditor','New theme',728,456)
     local function action(parent,name,caption,pos,size,primary)
         local b=make(parent,'TextButton',name,pos,size,primary and ink or card)
@@ -7143,9 +7203,10 @@ local function themeEditor(frame,ui,show,openPicker,change,theme,snapshot,restor
         if key then errorText.Text='Fix the '..key..' color before saving.'; return end
         local value=name.Text:match('^%s*(.-)%s*$')
         if value=='' or #value>32 or value:find('%c') then errorText.Text='Enter a name of 1–32 characters.'; return end
-        if value~=editing and saved[value] then errorText.Text='That name is taken. Choose another.'; return end
+        if value~=editing and store.exists(value) then errorText.Text='That name is taken. Choose another.'; return end
+        local ok,reason=commit(value,editing)
+        if not ok then errorText.Text=reason; return end
         before,restoreAccent=nil,nil
-        commit(value,editing)
         overlay.Visible=false
     end)
     overlay:GetPropertyChangedSignal('Visible'):Connect(function()
@@ -7160,9 +7221,9 @@ local function themeEditor(frame,ui,show,openPicker,change,theme,snapshot,restor
     return function(existing)
         before,editing,invalid=snapshot(),existing,{}
         restoreAccent=theme:KeepAccentDraft()
-        if existing then restore(saved[existing]) end
+        if existing and not restore(readTheme(existing)) then before,restoreAccent=nil,nil; return end
         local n=1
-        while saved['Custom '..n] do n+=1 end
+        while store.exists('Custom '..n) do n+=1 end
         heading.Text=existing and 'Edit theme' or 'New theme'
         add.Text=existing and 'Save changes' or 'Add theme'
         name.Text=existing or 'Custom '..n
@@ -9178,7 +9239,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     resetAll.Activated:Connect(reset)
 
     local manager=section('SavedThemes','Saved themes')
-    local manage=entry(manager,'Manage','Manage','Saved in this Play session',nil,118)
+    local store=ui.ThemeStore()
+    local manage=entry(manager,'Manage','Manage',ui.Persistent and 'Arod UI/Themes' or 'Saved in this Play session',nil,118)
     local folder=button(control(manage,118),'OpenFolder','Open folder',offset(0,3),UDim2.new(1,0,1,-6))
     local folderList=stack(manager,'Folder',3)
     folderList.Visible=false
@@ -9226,20 +9288,52 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         bytes.TextColor3=#code.Text>4096 and colors.DANGER or colors.ACCENT
     end
     code:GetPropertyChangedSignal('Text'):Connect(editorStatus)
-    local function snapshot() return {theme=theme:Get(),appearance=ref:Get()} end
+    local function snapshot()
+        local style=ref:Get()
+        for _,key in preferenceKeys do style[key]=nil end
+        return {theme=theme:Get(),appearance=style,icon=theme.icons:Get(),savedIcons=theme.icons.Saved:Get()}
+    end
     local function apply(data)
-        if type(data)~='table' or type(data.theme)~='string' or not lib:ThemeColors(data.theme) or not ref:Validate(data.appearance) then
+        if type(data)~='table' or type(data.theme)~='string' or not lib:ThemeColors(data.theme) or type(data.appearance)~='table' then
             notify('Invalid theme','Paste the complete JSON from Export.','DANGER'); return false
         end
-        ref:Set(data.appearance); theme:Set(data.theme)
+        local style=table.clone(data.appearance)
+        for _,key in preferenceKeys do style[key]=state[key] end
+        local icons=data.icon~=nil or data.savedIcons~=nil or data.reopenIcon~=nil
+        if not ref:Validate(style) or (icons and not ui.NormalizeIcons(data)) then
+            notify('Invalid theme','Check the appearance and icon values.','DANGER'); return false
+        end
+        ref:Set(style); theme:Set(data.theme)
+        if icons then theme.icons.Saved:Set(data.savedIcons); theme.icons:Set(data.icon) end
         return true
+    end
+    local function readTheme(name)
+        local raw=store.read(name)
+        if not raw or #raw>32768 then return nil end
+        local ok,data=pcall(Http.JSONDecode,Http,raw)
+        if ok then return data end
+        return nil
+    end
+    local function writeTheme(name,data)
+        if name=='' or ui.CleanName(name)~=name then return false,'Use 1–32 letters, digits, spaces, _ or -.' end
+        local ok,raw=pcall(Http.JSONEncode,Http,data)
+        if not ok then return false,'Could not encode theme.' end
+        return store.write(name,raw)
+    end
+    function ref:SaveIcons(source,icons)
+        local name=themeName.Text:match('^%s*(.-)%s*$')
+        if ui.CleanName(name)~=name or not store.exists(name) then return false,'Load or save a theme in Saved themes first.' end
+        local data=readTheme(name)
+        if type(data)~='table' or not self:Validate(data.appearance) or type(data.theme)~='string' or not lib:ThemeColors(data.theme) then
+            return false,'Could not read the saved theme.'
+        end
+        for _,key in preferenceKeys do data.appearance[key]=nil end
+        return writeTheme(name,{theme=data.theme,appearance=data.appearance,icon=source,savedIcons=icons})
     end
     local editTheme
     local function refreshFolder()
         for _,b in folderList:GetChildren() do if b:IsA('GuiObject') then b:Destroy() end end
-        local names={}
-        for name in saved do table.insert(names,name) end
-        table.sort(names)
+        local names=store.list()
         if #names==0 then
             local empty=row(folderList,'Empty',42,'TextLabel')
             empty.Text,empty.Font,empty.TextSize,empty.TextColor3='Name your theme, then press Save.',Enum.Font.GothamMedium,12,colors.TEXT_DIM
@@ -9247,7 +9341,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         for _,name in names do
             local item=row(folderList,'SavedTheme',46)
             button(item,'Load',name,UDim2.new(),UDim2.new(1,-78,1,0),function()
-                if apply(saved[name]) then themeName.Text=name; folderList.Visible=false; notify('Theme loaded',name) end
+                if apply(readTheme(name)) then themeName.Text=name; folderList.Visible=false; notify('Theme loaded',name) end
             end)
             button(item,'Edit','Edit',UDim2.new(1,-72,0,0),offset(72,46),function() editTheme(name) end)
         end
@@ -9255,11 +9349,16 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local openReference=reference(frame,ui,root,prefs,showDialog)
     bindDialog(frame.Parent.CustomizationReference)
     docs.Activated:Connect(openReference)
-    editTheme=themeEditor(frame,ui,showDialog,openPicker,change,theme,snapshot,apply,function(name,previous)
-        if previous then saved[previous]=nil end
-        saved[name]=snapshot()
+    editTheme=themeEditor(frame,ui,showDialog,openPicker,change,theme,snapshot,apply,store,readTheme,function(name,previous)
+        local ok,reason=writeTheme(name,snapshot())
+        if not ok then return false,reason end
+        if previous and name~=previous then
+            local removed=store.delete(previous)
+            if not removed then notify('Original kept','Saved the new theme; the original file is still available.','WARNING') end
+        end
         themeName.Text=name; refreshFolder()
         notify(previous and 'Theme updated' or 'Theme added',name)
+        return true
     end)
     bindDialog(frame.Parent.ThemeEditor)
     local paintGallery,indexGallery=themeGallery(lib,page.ThemeSwatches,theme,optionMenu,
@@ -9286,14 +9385,16 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local function save(overwrite)
         local name=themeName.Text:match('^%s*(.-)%s*$')
         if #name==0 or #name>32 or name:find('%c') then notify('Name required','Use 1–32 characters for the theme name.','WARNING'); return end
-        if saved[name] and not overwrite then notify('Name already used','Choose another name or use Update.','WARNING'); return end
-        if not saved[name] and overwrite then notify('Choose a saved theme','Open the folder to load one, or use Save.','WARNING'); return end
+        if store.exists(name) and not overwrite then notify('Name already used','Choose another name or use Update.','WARNING'); return end
+        if not store.exists(name) and overwrite then notify('Choose a saved theme','Open the folder to load one, or use Save.','WARNING'); return end
         if exchange.Visible and code.Text~=baseline then
             reveal(exchange)
             notify('Unsaved theme JSON','Choose Apply theme or Keep draft before saving.','WARNING')
             return
         end
-        saved[name]=snapshot(); refreshFolder()
+        local ok,reason=writeTheme(name,snapshot())
+        if not ok then notify('Could not save theme',reason,'WARNING'); return end
+        refreshFolder()
         notify(overwrite and 'Theme updated' or 'Theme saved',name)
     end
     local function transferPanel(openImport)
@@ -9363,6 +9464,31 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         local copy=table.clone(state)
         copy.MusicLibrary=copyTracks(state.MusicLibrary)
         return copy
+    end
+    local preferences={}
+    ref.Preferences=preferences
+    function preferences:Extract(data)
+        local result={}
+        for _,key in preferenceKeys do result[key]=data[key] end
+        return result
+    end
+    function preferences:Get()
+        return self:Extract(ref:Get())
+    end
+    function preferences:Validate(data)
+        if type(data)~='table' then return false end
+        for key in data do if not table.find(preferenceKeys,key) then return false end end
+        return valid(data,ui)
+    end
+    function preferences:Set(data)
+        if not self:Validate(data) then return false end
+        for _,key in preferenceKeys do
+            state[key]=if data[key]==nil then defaults[key] else data[key]
+        end
+        state.MusicLibrary=copyTracks(state.MusicLibrary)
+        for _,key in preferenceKeys do if render[key] then render[key](false) end end
+        refreshMusic()
+        return true
     end
     function ref:Set(value)
         if not self:Validate(value) then return false end
@@ -10106,13 +10232,13 @@ end
 local function formatted(text)
     local data = http:JSONDecode(text)
     local lines = {}
-    local keys={"name","notifications","volume","quality","alerts","shortcut","theme","icon","savedIcons","appearance"}
+    local keys={"name","notifications","volume","quality","alerts","shortcut","preferences","theme","icon","savedIcons","appearance"}
     for key in pairs(data) do if not table.find(keys,key) then table.insert(keys,key) end end
     for _,key in ipairs(keys) do
         if data[key] ~= nil then
             local value=data[key]
             local encoded=http:JSONEncode(value)
-            if key=='appearance' and type(value)=='table' and next(value) then
+            if (key=='appearance' or key=='preferences') and type(value)=='table' and next(value) then
                 local fields={}
                 for field,setting in value do
                     table.insert(fields,'    '..http:JSONEncode(field)..': '..http:JSONEncode(setting))
@@ -10374,7 +10500,7 @@ local function build()
     local Window = Library:CreateWindow('Arod','Modern',{icon='orbit',hideOnClose=true,motionAnchor=motionAnchor})
     local main = Window:CreateFolder("Main", "settings")
     local configs = Window:CreateFolder("Settings", "gear", true)
-    local cfg = Library:CreateConfig("ArodDemo", "Default")
+    local cfg = Library:CreateConfig(Library.UI.ControlFolder, 'Default')
     local function report(key)
         return function(value)
             print("Arod", key, if type(value) == "table" then table.concat(value, ", ") else tostring(value))
@@ -10536,17 +10662,16 @@ local function build()
         preview.BackgroundColor3 = Library:ThemeColors().ACCENT
         syncPicker(preview.BackgroundColor3)
     end
-    bind('theme',theme,'Violet')
+    theme:Set('Violet')
     appearance=buildAppearance(Library,configs,main,tabs,theme,function(group) switch(group) end,formatted,colorPicker,Window)
-    bind('appearance',appearance,appearance.Defaults)
-    local list
+    appearance:Set(appearance.Defaults)
+    cfg:Register('preferences',appearance.Preferences,appearance.Preferences:Get())
     local custom = configs:CustomIcon(function(source,icons)
-        return cfg:SaveIcons(list:Get(),source,icons)
+        return appearance:SaveIcons(source,icons)
     end)
+    theme.icons=custom
     page.CustomIcon.LayoutOrder=5
     custom.Box.Parent.Parent.LayoutOrder=6
-    cfg:Register("icon",custom,"")
-    cfg:Register("savedIcons",custom.Saved,{})
     local strip = page.SavedIcons
     local function fitIcons()
         strip.Size = UDim2.new(1,0,0,strip.CanvasSize.X.Offset>0 and 52 or 0)
@@ -10554,10 +10679,17 @@ local function build()
     strip:GetPropertyChangedSignal('CanvasSize'):Connect(fitIcons)
     fitIcons()
     collect("Appearance")
-    if #cfg:List()==0 then assert(cfg:SaveAs("Default")) end
-    if cfg:GetAutoLoad() then cfg:Load() end
+    local names=cfg:List()
+    if #names==0 and not cfg:ReadCode('Default') then
+        local ok,err=cfg:SaveAs('Default')
+        if not ok then Library:Notify({Title='Config unavailable',Content=err}) end
+    elseif not table.find(names,cfg:Current()) then cfg:SetCurrent(names[1]) end
+    if cfg:GetAutoLoad() then
+        local ok,err=cfg:Load()
+        if not ok then Library:Notify({Title='Could not load config',Content=err}) end
+    end
     local current,count = header('ConfigSummary','')
-    list = cfg:CreateManager(configs,{title="Selected config",icons=false})
+    local list = cfg:CreateManager(configs,{title="Selected config",icons=false})
     local function updateSummary()
         current.Text = 'Current: '..(cfg:Current() or 'None')
         count.Text = #list.Model.items..' saved'
@@ -10565,7 +10697,7 @@ local function build()
     local renderList = list.Model.onChange
     list.Model.onChange = function() renderList(); updateSummary() end
     updateSummary()
-    configs:Label("Auto load restores your config this session. Copy the JSON to keep it after Play stops.")
+    configs:Label(Library.UI.Persistent and 'Controls: Arod UI/Configs. Save the look separately in Appearance → Saved themes.' or 'Controls and themes are separate. Export each JSON to keep it after Play stops.')
     collect("Config")
     local profiles=configs:ConfigList('Saved profile',cfg:List(),{
         headerName='EditorProfiles',selectOnly=true,onRefresh=function() return cfg:List() end,
@@ -10666,7 +10798,8 @@ local function build()
         if not editing or profiles:Get()~=editing then status('Select a profile and press Edit before saving.'); return end
         local ok,err=cfg:SaveCode(editing,doc:Get(),original)
         if not ok then status(err); return end
-        original,draft=cfg:ReadCode(editing),doc:Get()
+        original=cfg:ReadCode(editing)
+        draft=formatted(original); doc:Set(draft)
         list:SetItems(cfg:List()); list:Set(editing)
         editorState(); status('Saved and applied '..editing..'.')
     end)
@@ -10685,9 +10818,9 @@ local function build()
         list:SetItems(cfg:List()); list:Set(name)
         profiles:SetItems(cfg:List()); profiles:Set(name)
         editing,original=name,cfg:ReadCode(name)
-        draft=doc:Get()
+        draft=formatted(original); doc:Set(draft)
         editorState()
-        status("Loaded "..name..". Original profiles kept.")
+        status(data.theme and 'Controls loaded. Import the original JSON in Saved themes for its look.' or 'Loaded '..name..'. Original profiles kept.')
         if notifications:Get() then Library:Notify({Title="Profile imported",Content=name,Icon="check"}) end
     end)
     configs:ButtonRow(Library.UI.CanCopy and 'Copy JSON' or 'Select all',function()

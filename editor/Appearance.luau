@@ -117,7 +117,8 @@ local choices = {
     NavbarPosition={'Top','Bottom','Left','Right'}, ReopenIconShape={'Square','Rounded','Circle'},
 }
 if gif then table.insert(choices.Background,'GIF') end
-local saved = {}
+-- Music and account visibility belong to the control profile, even though their widgets are here.
+local preferenceKeys={'MusicSource','MusicTrack','MusicLibrary','MusicVolume','MusicOnlyFocused','MusicTitlebarVisualizer','ShowAccountProfile'}
 local function variableName(key)
     return '--'..(key=='TEXT' and 'fg' or key:gsub('(%l)(%u)','%1-%2'):gsub('_','-'):lower())
 end
@@ -612,7 +613,7 @@ local function livePreview(panel,ui)
     return preview,scale,paintPreview
 end
 
-local function themeEditor(frame,ui,show,openPicker,change,theme,snapshot,restore,commit)
+local function themeEditor(frame,ui,show,openPicker,change,theme,snapshot,restore,store,readTheme,commit)
     local overlay,panel,list,heading=dialog(frame,ui,'ThemeEditor','New theme',728,456)
     local function action(parent,name,caption,pos,size,primary)
         local b=make(parent,'TextButton',name,pos,size,primary and ink or card)
@@ -776,9 +777,10 @@ local function themeEditor(frame,ui,show,openPicker,change,theme,snapshot,restor
         if key then errorText.Text='Fix the '..key..' color before saving.'; return end
         local value=name.Text:match('^%s*(.-)%s*$')
         if value=='' or #value>32 or value:find('%c') then errorText.Text='Enter a name of 1–32 characters.'; return end
-        if value~=editing and saved[value] then errorText.Text='That name is taken. Choose another.'; return end
+        if value~=editing and store.exists(value) then errorText.Text='That name is taken. Choose another.'; return end
+        local ok,reason=commit(value,editing)
+        if not ok then errorText.Text=reason; return end
         before,restoreAccent=nil,nil
-        commit(value,editing)
         overlay.Visible=false
     end)
     overlay:GetPropertyChangedSignal('Visible'):Connect(function()
@@ -793,9 +795,9 @@ local function themeEditor(frame,ui,show,openPicker,change,theme,snapshot,restor
     return function(existing)
         before,editing,invalid=snapshot(),existing,{}
         restoreAccent=theme:KeepAccentDraft()
-        if existing then restore(saved[existing]) end
+        if existing and not restore(readTheme(existing)) then before,restoreAccent=nil,nil; return end
         local n=1
-        while saved['Custom '..n] do n+=1 end
+        while store.exists('Custom '..n) do n+=1 end
         heading.Text=existing and 'Edit theme' or 'New theme'
         add.Text=existing and 'Save changes' or 'Add theme'
         name.Text=existing or 'Custom '..n
@@ -2811,7 +2813,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     resetAll.Activated:Connect(reset)
 
     local manager=section('SavedThemes','Saved themes')
-    local manage=entry(manager,'Manage','Manage','Saved in this Play session',nil,118)
+    local store=ui.ThemeStore()
+    local manage=entry(manager,'Manage','Manage',ui.Persistent and 'Arod UI/Themes' or 'Saved in this Play session',nil,118)
     local folder=button(control(manage,118),'OpenFolder','Open folder',offset(0,3),UDim2.new(1,0,1,-6))
     local folderList=stack(manager,'Folder',3)
     folderList.Visible=false
@@ -2859,20 +2862,52 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         bytes.TextColor3=#code.Text>4096 and colors.DANGER or colors.ACCENT
     end
     code:GetPropertyChangedSignal('Text'):Connect(editorStatus)
-    local function snapshot() return {theme=theme:Get(),appearance=ref:Get()} end
+    local function snapshot()
+        local style=ref:Get()
+        for _,key in preferenceKeys do style[key]=nil end
+        return {theme=theme:Get(),appearance=style,icon=theme.icons:Get(),savedIcons=theme.icons.Saved:Get()}
+    end
     local function apply(data)
-        if type(data)~='table' or type(data.theme)~='string' or not lib:ThemeColors(data.theme) or not ref:Validate(data.appearance) then
+        if type(data)~='table' or type(data.theme)~='string' or not lib:ThemeColors(data.theme) or type(data.appearance)~='table' then
             notify('Invalid theme','Paste the complete JSON from Export.','DANGER'); return false
         end
-        ref:Set(data.appearance); theme:Set(data.theme)
+        local style=table.clone(data.appearance)
+        for _,key in preferenceKeys do style[key]=state[key] end
+        local icons=data.icon~=nil or data.savedIcons~=nil or data.reopenIcon~=nil
+        if not ref:Validate(style) or (icons and not ui.NormalizeIcons(data)) then
+            notify('Invalid theme','Check the appearance and icon values.','DANGER'); return false
+        end
+        ref:Set(style); theme:Set(data.theme)
+        if icons then theme.icons.Saved:Set(data.savedIcons); theme.icons:Set(data.icon) end
         return true
+    end
+    local function readTheme(name)
+        local raw=store.read(name)
+        if not raw or #raw>32768 then return nil end
+        local ok,data=pcall(Http.JSONDecode,Http,raw)
+        if ok then return data end
+        return nil
+    end
+    local function writeTheme(name,data)
+        if name=='' or ui.CleanName(name)~=name then return false,'Use 1–32 letters, digits, spaces, _ or -.' end
+        local ok,raw=pcall(Http.JSONEncode,Http,data)
+        if not ok then return false,'Could not encode theme.' end
+        return store.write(name,raw)
+    end
+    function ref:SaveIcons(source,icons)
+        local name=themeName.Text:match('^%s*(.-)%s*$')
+        if ui.CleanName(name)~=name or not store.exists(name) then return false,'Load or save a theme in Saved themes first.' end
+        local data=readTheme(name)
+        if type(data)~='table' or not self:Validate(data.appearance) or type(data.theme)~='string' or not lib:ThemeColors(data.theme) then
+            return false,'Could not read the saved theme.'
+        end
+        for _,key in preferenceKeys do data.appearance[key]=nil end
+        return writeTheme(name,{theme=data.theme,appearance=data.appearance,icon=source,savedIcons=icons})
     end
     local editTheme
     local function refreshFolder()
         for _,b in folderList:GetChildren() do if b:IsA('GuiObject') then b:Destroy() end end
-        local names={}
-        for name in saved do table.insert(names,name) end
-        table.sort(names)
+        local names=store.list()
         if #names==0 then
             local empty=row(folderList,'Empty',42,'TextLabel')
             empty.Text,empty.Font,empty.TextSize,empty.TextColor3='Name your theme, then press Save.',Enum.Font.GothamMedium,12,colors.TEXT_DIM
@@ -2880,7 +2915,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         for _,name in names do
             local item=row(folderList,'SavedTheme',46)
             button(item,'Load',name,UDim2.new(),UDim2.new(1,-78,1,0),function()
-                if apply(saved[name]) then themeName.Text=name; folderList.Visible=false; notify('Theme loaded',name) end
+                if apply(readTheme(name)) then themeName.Text=name; folderList.Visible=false; notify('Theme loaded',name) end
             end)
             button(item,'Edit','Edit',UDim2.new(1,-72,0,0),offset(72,46),function() editTheme(name) end)
         end
@@ -2888,11 +2923,16 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local openReference=reference(frame,ui,root,prefs,showDialog)
     bindDialog(frame.Parent.CustomizationReference)
     docs.Activated:Connect(openReference)
-    editTheme=themeEditor(frame,ui,showDialog,openPicker,change,theme,snapshot,apply,function(name,previous)
-        if previous then saved[previous]=nil end
-        saved[name]=snapshot()
+    editTheme=themeEditor(frame,ui,showDialog,openPicker,change,theme,snapshot,apply,store,readTheme,function(name,previous)
+        local ok,reason=writeTheme(name,snapshot())
+        if not ok then return false,reason end
+        if previous and name~=previous then
+            local removed=store.delete(previous)
+            if not removed then notify('Original kept','Saved the new theme; the original file is still available.','WARNING') end
+        end
         themeName.Text=name; refreshFolder()
         notify(previous and 'Theme updated' or 'Theme added',name)
+        return true
     end)
     bindDialog(frame.Parent.ThemeEditor)
     local paintGallery,indexGallery=themeGallery(lib,page.ThemeSwatches,theme,optionMenu,
@@ -2919,14 +2959,16 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local function save(overwrite)
         local name=themeName.Text:match('^%s*(.-)%s*$')
         if #name==0 or #name>32 or name:find('%c') then notify('Name required','Use 1–32 characters for the theme name.','WARNING'); return end
-        if saved[name] and not overwrite then notify('Name already used','Choose another name or use Update.','WARNING'); return end
-        if not saved[name] and overwrite then notify('Choose a saved theme','Open the folder to load one, or use Save.','WARNING'); return end
+        if store.exists(name) and not overwrite then notify('Name already used','Choose another name or use Update.','WARNING'); return end
+        if not store.exists(name) and overwrite then notify('Choose a saved theme','Open the folder to load one, or use Save.','WARNING'); return end
         if exchange.Visible and code.Text~=baseline then
             reveal(exchange)
             notify('Unsaved theme JSON','Choose Apply theme or Keep draft before saving.','WARNING')
             return
         end
-        saved[name]=snapshot(); refreshFolder()
+        local ok,reason=writeTheme(name,snapshot())
+        if not ok then notify('Could not save theme',reason,'WARNING'); return end
+        refreshFolder()
         notify(overwrite and 'Theme updated' or 'Theme saved',name)
     end
     local function transferPanel(openImport)
@@ -2996,6 +3038,31 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         local copy=table.clone(state)
         copy.MusicLibrary=copyTracks(state.MusicLibrary)
         return copy
+    end
+    local preferences={}
+    ref.Preferences=preferences
+    function preferences:Extract(data)
+        local result={}
+        for _,key in preferenceKeys do result[key]=data[key] end
+        return result
+    end
+    function preferences:Get()
+        return self:Extract(ref:Get())
+    end
+    function preferences:Validate(data)
+        if type(data)~='table' then return false end
+        for key in data do if not table.find(preferenceKeys,key) then return false end end
+        return valid(data,ui)
+    end
+    function preferences:Set(data)
+        if not self:Validate(data) then return false end
+        for _,key in preferenceKeys do
+            state[key]=if data[key]==nil then defaults[key] else data[key]
+        end
+        state.MusicLibrary=copyTracks(state.MusicLibrary)
+        for _,key in preferenceKeys do if render[key] then render[key](false) end end
+        refreshMusic()
+        return true
     end
     function ref:Set(value)
         if not self:Validate(value) then return false end

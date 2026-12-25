@@ -7,11 +7,31 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 FFMPEG = os.environ.get('AROD_FFMPEG') or shutil.which('ffmpeg')
+
+
+class RequestCleanupTest(unittest.TestCase):
+    def test_locked_request_does_not_stop_the_converter(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('arod_video', ROOT / 'arod_video.py')
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / 'loops'
+            folder.mkdir()
+            for key in 'ab':
+                (folder / (key*64 + '.request')).write_text('test')
+            with patch.object(sys, 'argv', ['arod_video.py', '--once', '--root', tmp]), \
+                    patch.dict(os.environ, AROD_FFMPEG=sys.executable), \
+                    patch.object(Path, 'unlink', side_effect=PermissionError), \
+                    patch.object(helper, 'convert') as convert:
+                helper.main()
+                self.assertEqual(convert.call_count, 2)
 
 
 @unittest.skipUnless(FFMPEG, 'Set AROD_FFMPEG or put ffmpeg on PATH')
