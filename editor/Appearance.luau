@@ -1221,7 +1221,7 @@ local function backdrop(frame,lib,prefs,hint,tiles,win,page,root)
         end)
     end
     local function inView(tile)
-        if not (page.Visible and root.Visible and tile.Visible) then return false end
+        if not (page.Visible and root.Visible and track.Parent.Parent.Visible and tile.Visible) then return false end
         local top=tile.AbsolutePosition.Y-page.AbsolutePosition.Y
         local left=tile.AbsolutePosition.X-track.AbsolutePosition.X
         return top<page.AbsoluteWindowSize.Y and top+tile.AbsoluteSize.Y>0
@@ -1459,7 +1459,7 @@ local function backdrop(frame,lib,prefs,hint,tiles,win,page,root)
     frame:GetPropertyChangedSignal('Visible'):Connect(updateFocus)
     frame.Sidebar:GetPropertyChangedSignal('Visible'):Connect(updateFocus)
     table.insert(listeners,frame.Parent:GetPropertyChangedSignal('Enabled'):Connect(refreshMedia))
-    for _,obj in {page,root} do obj:GetPropertyChangedSignal('Visible'):Connect(refreshMedia) end
+    for _,obj in {page,root,track.Parent.Parent} do obj:GetPropertyChangedSignal('Visible'):Connect(refreshMedia) end
     for _,obj in {page,track} do
         obj:GetPropertyChangedSignal('CanvasPosition'):Connect(refreshMedia)
         obj:GetPropertyChangedSignal('AbsoluteWindowSize'):Connect(refreshMedia)
@@ -1518,8 +1518,9 @@ local function navigation(lib,page,main,configs,tabs,prefs,navigate)
     end
     local function titleLayout()
         local p=prefs()
-        local right=p.ShowNavigationArrows and 170 or 82
-        back.Visible,forward.Visible=p.ShowNavigationArrows,p.ShowNavigationArrows
+        local small=title.Size.Y.Offset==27
+        local right=small and 32 or p.ShowNavigationArrows and 170 or 82
+        back.Visible,forward.Visible=not small and p.ShowNavigationArrows,not small and p.ShowNavigationArrows
         local caption=title:FindFirstChildOfClass('TextLabel')
         caption.Size=UDim2.new(1,-right-caption.Position.X.Offset,1,-4)
     end
@@ -1809,12 +1810,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         return b
     end
     local function section(name,caption)
-        local group=stack(root,name)
-        sectionNames[group]=caption
-        local title=row(group,'Heading',28,'TextLabel')
-        title.Text,title.TextColor3,title.Font,title.TextSize=caption:upper(),colors.TEXT_DIM,Enum.Font.GothamBold,11
-        title.TextXAlignment=Enum.TextXAlignment.Left
-        local body=stack(group,'Rows')
+        local body=ui.Section(root,name,caption:upper(),#root:GetChildren()).Rows
+        sectionNames[body.Parent]=caption
         body.BackgroundColor3,body.BackgroundTransparency=colors.SURFACE,.9
         body:SetAttribute('Panel',true)
         round(body,10); outline(body,colors.BORDER).Transparency=.6
@@ -1877,6 +1874,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     end
     local function toggle(parent,key,label,desc,icon,reset)
         local r=entry(parent,key,label,desc,icon,reset and 88 or 60,'toggle')
+        ui.Tooltip(r,desc)
         -- Existing profile JSON stores visibility, while the privacy switch means hidden.
         local function checked() return if key=='ShowAccountProfile' then not state[key] else state[key] end
         local paint=ui.Switch(r,checked())
@@ -2633,6 +2631,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     for _,label in {search,results} do label:SetAttribute('PreviewFont',true) end
     local jumpId=0
     local function reveal(target,scroller,mark)
+        ui.RevealSection(target)
         local scroll=scroller or page
         jumpId+=1
         local id=jumpId

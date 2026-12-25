@@ -908,7 +908,8 @@ local function build()
         control:Set(default)
         return control
     end
-    local notifications = main:Toggle("Notifications", false, function(enabled)
+    local section = main:Section('General')
+    local notifications = section:AddToggle('Notifications', 'Show notifications for profile changes.', false, function(enabled)
         report("Notifications")(enabled)
         if enabled then
             Library:Notify({

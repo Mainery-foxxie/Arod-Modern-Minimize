@@ -3,6 +3,12 @@ return function(lib, marker)
     local ui=lib.UI
     local palette=assert(lib.Gui:FindFirstChild('ThemeSwatches',true),'Unlock the editor first')
     local page=palette.Parent
+    local bar=page.Parent.TitleBar
+    assert(bar.Collapse:FindFirstChild('Arrow') and bar.Collapse.Arrow.Image=='rbxassetid://6031094670','Missing minimize arrow')
+    for _,key in {'Background','Music','Animations','Interface','Navigation','Window','Cursor','Customization','SavedThemes'} do
+        local section=page.Appearance[key]
+        assert(section.Heading:IsA('TextButton') and section.Heading.Size.Y.Offset==30 and section.Heading:FindFirstChild('Arrow'),'Missing collapsible section: '..key)
+    end
     local details=page.AccountDetails
     local name,version=identifyexecutor()
     assert(details:FindFirstChild('ExecutorPill') and details.ExecutorPill.Executor.Text==name,'Missing executor name')

@@ -16,6 +16,8 @@ Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`,
 
 **Copy username**, **Copy ID**, **Copy JSON** and the copy buttons in the settings reference use `setclipboard`. Export JSON before restarting to keep your settings. Media links, including query strings, are part of exported settings. Remove private links before sharing a profile.
 
+Use the arrow next to **Close** to shrink the Modern window to a 27 px title bar. Drag the bar to move it. Click the same arrow to restore your previous window size. Click **General** on Main or a section heading in **Appearance** to fold its controls. Search opens the section containing the result. Hover over **Notifications** to try the tooltip.
+
 ### Animated backgrounds
 
 In **Appearance → Background**, select **+**, paste a direct link such as the [lantern GIF](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns-Wallpaper.gif) or [Ember PNG](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png), and choose **Use URL**. Arod recognizes the file type on either tab. For a Roblox ID or Roblox asset link, pick **Image** or **Video** first.
@@ -60,6 +62,19 @@ Library:Start()
 ```
 
 The editor download already includes `ReplicatedStorage.Arod`. Create your windows before `Start()`. The module uses its containing ScreenGui or creates `ArodUI` in the local player's PlayerGui. `Library.Gui` gives you that ScreenGui. Profile storage lasts for the current session; export JSON to keep a copy. The raw source link is a download for a client ModuleScript. To freeze a version, replace `main` in raw links with a commit SHA.
+
+### Collapsible sections and toggle help
+
+Create a section on a window or folder. Call `AddToggle` on the returned section to place a switch inside it. The second argument is the tooltip. Use an empty string to omit it.
+
+```luau
+local section = window:Section('General')
+local toggle = section:AddToggle('Toggle', 'On or off', false, function(state)
+    print(state)
+end)
+```
+
+`toggle:Get()` returns the current boolean. `toggle:Set(true)` updates the switch silently. `section:SetCollapsed(true)` folds the rows and `section:SetCollapsed(false)` opens them. Switch values survive folding. Controls added directly to the window stay outside the section.
 
 ## Artwork
 

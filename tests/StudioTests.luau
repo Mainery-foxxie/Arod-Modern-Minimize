@@ -81,6 +81,8 @@ return function(lib, gui, userPage)
 		test(navbarIcon:FindFirstChild('Edge') and navbarIcon.Edge.Position==UDim2.fromOffset(5,9),'navbar icon indicates the initial left edge')
 		local gallery=userPage.Appearance.Background.Rows.Gallery.Choices
 		local background=userPage.Appearance.Background.Rows
+		test(background.Parent.Heading:IsA('TextButton') and background.Parent.Heading.Arrow.Rotation==90,'background heading is expandable')
+		test(background.Parent.Size.Y.Offset==30+background.UIListLayout.AbsoluteContentSize.Y,'expanded section measures visible rows')
 		for _,name in {'PositionZoom','PauseWhileTyping','PauseWhenUnfocused','WindowOpacity','SolidWhenFocused','PanelDepth'} do
 			test(background:FindFirstChild(name) and background[name].Visible,'background setting: '..name)
 		end
@@ -511,7 +513,15 @@ return function(lib, gui, userPage)
 	local function controls(target)
 		local label = watch(target:Label('Before'),'Label')
 		label:Set('After')
-		target:Section('Section')
+		local section=target:Section('Section')
+		local changedByUser=0
+		local nested=section:AddToggle('Nested','On or off',false,function() changedByUser+=1 end)
+		test(not nested:Get() and nested.Row.Parent==section.Rows,'section owns its toggle')
+		nested:Set(true)
+		section:SetCollapsed(true,true)
+		test(not section.Rows.Visible and section.Rows.Parent.Size.Y.Offset==30,'collapsed section keeps only its header')
+		section:SetCollapsed(false,true)
+		test(section.Rows.Visible and nested:Get() and changedByUser==0,'opening the section preserves the toggle silently')
 		test(target:Button('Button',noOp):IsA('TextButton'),'button')
 		local calls=0
 		local function changed() calls+=1 end
@@ -875,6 +885,7 @@ return function(lib, gui, userPage)
 	local shortFrame=gui:GetChildren()[#gui:GetChildren()]
 	test(shortFrame.AbsoluteSize.Y == expected,'Modern height with short content')
 	test(shortFrame.AbsoluteSize.X == math.min(600,gui.AbsoluteSize.X-24),'Modern width')
+	test(shortFrame.TitleBar.Collapse.Arrow.Rotation==90,'expanded title bar has a rotating minimize arrow')
 	local grip=shortFrame:FindFirstChild('ResizeGrip')
 	test(grip and grip.Visible and grip:FindFirstChildOfClass('UIDragDetector'),'Modern window can resize')
 	test(grip.AbsolutePosition+grip.AbsoluteSize==shortFrame.AbsolutePosition+shortFrame.AbsoluteSize,'resize grip stays at bottom right')

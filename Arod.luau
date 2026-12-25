@@ -1601,6 +1601,16 @@ local function _scrollToRow(scroll: ScrollingFrame, row: GuiObject)
 	if y ~= viewTop then twMed(scroll, { CanvasPosition = Vector2.new(0, y) }) end
 end
 
+local sections = {}
+local function revealSection(row)
+	local node = row
+	while node and node ~= _gui do
+		local section = sections[node]
+		if section then section:SetCollapsed(false, true); return end
+		node = node.Parent
+	end
+end
+
 -- Go to a result: its window comes to the front and opens if it was collapsed, the folder it is in opens, the list
 -- scrolls to it and it flashes. Nothing is pressed. A window or folder that has to open is given a moment to do it
 -- before the list scrolls (the rows have not moved to where they will be until then).
@@ -1614,6 +1624,7 @@ local function _searchJump(w: any, e: any)
 		opening = true
 	end
 	if e.folder and not e.folder.isOpen() then e.folder.open(); opening = true end
+	revealSection(e.row)
 	local function arrive()
 		if w.closed then return end
 		if not e.window and e.row:IsDescendantOf(w.scroll) then _scrollToRow(w.scroll, e.row) end
@@ -2465,7 +2476,154 @@ local function switchTrack(row, initial)
 	return paint
 end
 
+-- Share one overlay across rows, and track the pointer only while a hint is open.
+local tooltip, owner, follow
+local guiService = game:GetService('GuiService')
+local function fadeTip(alpha)
+	local info=TweenInfo.new(moving() and .4/speed or 0,Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
+	tw(tooltip.UIStroke,info,{Transparency=alpha})
+	return tw(tooltip,info,{BackgroundTransparency=alpha,TextTransparency=alpha})
+end
+local function hideTooltip(row)
+	if not owner or (row and owner~=row) then return end
+	owner=nil
+	follow:Disconnect(); follow=nil
+	if not tooltip.Parent then return end
+	local fade=fadeTip(1)
+	local function finish()
+		if not owner and tooltip.Parent then tooltip.Visible=false end
+	end
+	if not moving() then finish() else fade.Completed:Once(finish) end
+end
+local function tooltipFollow()
+	local node=owner
+	while node and node~=_gui do
+		if node:IsA('GuiObject') and (not node.Visible or not node.Interactable) then hideTooltip(); return end
+		node=node.Parent
+	end
+	if not node or not _gui.Enabled then hideTooltip(); return end
+	local mouse=UIS:GetMouseLocation()
+	if not _gui.IgnoreGuiInset then mouse-=guiService:GetGuiInset() end
+	if guiService.SelectedObject==owner then mouse=owner.AbsolutePosition+owner.AbsoluteSize/2 end
+	local bounds, size=_gui.AbsoluteSize,tooltip.AbsoluteSize
+	local x,y=mouse.X+20,mouse.Y+30
+	if x+size.X>bounds.X-4 then x=mouse.X-size.X-12 end
+	if y+size.Y>bounds.Y-4 then y=mouse.Y-size.Y-12 end
+	tooltip.Position=UDim2.fromOffset(math.max(4,x),math.max(4,y))
+end
+local function showTooltip(row,text)
+	if type(text)~='string' or text=='' or not row.Parent then return end
+	if not tooltip then
+		tooltip=Instance.new('TextLabel')
+		tooltip.Name,tooltip.ZIndex,tooltip.Visible='ToolTip',10001,false
+		tooltip.Font,tooltip.TextSize,tooltip.TextWrapped=Enum.Font.GothamMedium,13,true
+		tooltip.BackgroundColor3,tooltip.TextColor3=T.SURFACE,T.TEXT
+		tooltip.BackgroundTransparency,tooltip.TextTransparency=1,1
+		tooltip:SetAttribute('PreviewFont',true)
+		_corner(tooltip,7); _stroke(tooltip)
+		tooltip.UIStroke.Transparency=1
+		tooltip.Parent=_gui
+	end
+	local width=math.clamp(_gui.AbsoluteSize.X-40,1,280)
+	local bounds=TextService:GetTextSize(text,13,Enum.Font.GothamMedium,Vector2.new(width,10000))
+	tooltip.Size=UDim2.fromOffset(math.min(width,bounds.X)+20,math.min(math.max(14,_gui.AbsoluteSize.Y-22),bounds.Y)+14)
+	tooltip.Text,tooltip.Visible,owner=text,true,row
+	if not follow then follow=RunService.RenderStepped:Connect(tooltipFollow) end
+	tooltipFollow()
+	if owner==row then fadeTip(.2) end
+end
+local function bindTooltip(row,text)
+	if type(text)~='string' or text=='' then return end
+	local function enter() showTooltip(row,text) end
+	local function leave() hideTooltip(row) end
+	row.MouseEnter:Connect(enter)
+	row.MouseLeave:Connect(leave)
+	row.SelectionGained:Connect(enter)
+	row.SelectionLost:Connect(leave)
+	row.Destroying:Once(leave)
+end
+local blurTip=UIS.WindowFocusReleased:Connect(function() hideTooltip() end)
+_gui.Destroying:Once(function()
+	blurTip:Disconnect()
+	if follow then follow:Disconnect(); follow=nil end
+	owner=nil
+end)
+
+local function collapseArrow(parent)
+	local arrow=_makeIcon(parent,'rbxassetid://6031094670',20,T.TEXT)
+	arrow.Name,arrow.ZIndex,arrow.Rotation='Arrow',parent.ZIndex+1,90
+	arrow.AnchorPoint,arrow.Position=Vector2.new(.5,.5),UDim2.fromScale(.5,.5)
+	local fallback=modernIcon(arrow,'chevron',1,T.TEXT)
+	fallback.Rotation=-90
+	iconImage(arrow,arrow.Image,function(loaded) fallback.Visible=not loaded end)
+	return arrow
+end
+
+local function buildSection(parent,name,caption,order,target)
+	local group=Instance.new('Frame')
+	group.Name,group.LayoutOrder,group.BackgroundTransparency=name,order,1
+	group.Size,group.Parent=UDim2.new(1,0,0,30),parent
+	local heading=Instance.new('TextButton',group)
+	heading.Name,heading.Text,heading.BackgroundTransparency='Heading',caption,1
+	heading.Size,heading.Font,heading.TextSize=UDim2.new(1,0,0,30),Enum.Font.GothamBold,11
+	heading.TextXAlignment,heading.TextColor3,heading.TextTruncate=Enum.TextXAlignment.Left,T.TEXT_DIM,Enum.TextTruncate.AtEnd
+	local pad=Instance.new('UIPadding',heading)
+	pad.PaddingLeft,pad.PaddingRight=UDim.new(0,4),UDim.new(0,32)
+	local arrow=collapseArrow(heading)
+	arrow.Position=UDim2.new(1,16,.5,0)
+	local rows=Instance.new('Frame',group)
+	rows.Name,rows.Position,rows.Size,rows.BackgroundTransparency='Rows',UDim2.fromOffset(0,30),UDim2.new(1,0,0,0),1
+	local layout=Instance.new('UIListLayout',rows)
+	layout.SortOrder=Enum.SortOrder.LayoutOrder
+	if target then layout.Padding=UDim.new(0,5) end
+	local section={Rows=rows}
+	local collapsed,resize=false,nil
+	local function fit(animate)
+		local height=layout.AbsoluteContentSize.Y
+		rows.Size=UDim2.new(1,0,0,height)
+		local goal=UDim2.new(1,0,0,30+(collapsed and 0 or height))
+		if resize then resize:Cancel(); resize=nil end
+		local function settle()
+			rows.Visible=not collapsed
+			group.ClipsDescendants=collapsed
+		end
+		if not animate or not moving() then group.Size=goal; settle(); return end
+		group.ClipsDescendants=true
+		local tween=tw(group,TweenInfo.new(.5/speed,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=goal})
+		resize=tween
+		tween.Completed:Once(function()
+			if resize==tween and group.Parent then resize=nil; settle() end
+		end)
+	end
+	function section:SetCollapsed(value,instant)
+		if collapsed==value and not (instant and resize) then return end
+		collapsed=value
+		rows.Interactable=not value
+		if not value then rows.Visible=true end
+		local info=TweenInfo.new(not instant and moving() and .5/speed or 0,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		tw(arrow,info,{Rotation=value and 270 or 90})
+		fit(not instant)
+	end
+	if target then
+		function section:AddToggle(label,help,default,callback,icon)
+			local control=target:Toggle(label,default,callback,icon)
+			control.Row.Parent=rows
+			bindTooltip(control.Row,help)
+			return control
+		end
+	end
+	local function toggleSection() section:SetCollapsed(not collapsed) end
+	heading.Activated:Connect(toggleSection)
+	layout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
+		if not collapsed and rows.Size.Y.Offset~=layout.AbsoluteContentSize.Y then fit(false) end
+	end)
+	sections[group]=section
+	group.Destroying:Once(function() sections[group]=nil end)
+	return section
+end
+
 Lib.UI = {Icon=modernIcon, IconImage=iconImage, Tint=tintIcon, Switch=switchTrack, Slider=bindSlider, AssetId=assetId, Colors=T, Tween=tw, Curve=curveFor,
+	Section=buildSection, RevealSection=revealSection, Tooltip=bindTooltip,
 	WebMedia=webMedia, Artwork=artwork, MediaId=mediaId, ResolveMedia=resolveMedia, VideoLoop=videoLoop, CanCopy=type(env.setclipboard)=='function', Copy=copyText,
 	SearchItems=_searchItems, SearchFilter=_searchFilter}
 
@@ -2699,6 +2857,9 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	local modern, titleIcon, _opts = windowArgs(styleOrIcon, iconOrOptions)
 	local reusable = modern and _opts and _opts.hideOnClose
 	local titleH = modern and 46 or T.TITLE_H
+	local compactH=27
+	local collapsed,busy=false,false
+	local fullSize
 	local function motion(obj, props)
 		if not moving() then
 			for k,v in pairs(props) do obj[k] = v end
@@ -2807,6 +2968,11 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	titleLbl.Parent           = titleBar
 	-- the title cannot make its bar taller: it takes the biggest size that fits on one line, then two smaller lines
 	local function fitTitle(w: number)
+		if modern and titleBar.Size.Y.Offset==compactH then
+			if titleGraphic then titleGraphic.Visible=false end
+			titleLbl.Position,titleLbl.Size=UDim2.fromOffset(12,2),UDim2.new(1,-44,1,-4)
+			return
+		end
 		titleLbl.Position = UDim2.new(0,titleTextX,0,2)
 		titleLbl.Size = UDim2.new(1,-titleTextX-64,1,-4)
 		if modern then
@@ -2936,11 +3102,11 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	colBtn.Parent             = titleBar
 	_corner(colBtn, 8)
 
-	local colImage, plusStroke
+	local colImage
 	if modern then
 		colBtn.Name = "Collapse"
 		colBtn.Size, colBtn.Position = UDim2.fromOffset(32,32), UDim2.new(1,-46,0.5,0)
-		plusStroke = modernIcon(colBtn,"collapse",7,T.TEXT)
+		colImage=collapseArrow(colBtn)
 	else
 		colImage = _makeIcon(colBtn, _icon("minus") or "", 14, T.TEXT_DIM)
 		colImage.Position = UDim2.new(0.5, -7, 0.5, -7)
@@ -2978,7 +3144,22 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	pad.PaddingRight  = UDim.new(0, _SCROLL_PAD)
 	pad.Parent        = scroll
 
-	local collapsed: boolean = false
+	local function minimizedSize()
+		local width=titleLbl.TextBounds.X
+		if titleLbl.Font~=Enum.Font.Unknown then
+			width=TextService:GetTextSize(titleLbl.Text,titleLbl.TextSize,titleLbl.Font,Vector2.new(1000,compactH)).X
+		end
+		return UDim2.fromOffset(math.min(winData.w,math.ceil(width)+60),compactH)
+	end
+	local function compactTitle(small)
+		titleBar.Size=UDim2.new(1,0,0,small and compactH or titleH)
+		closeBtn.Visible=not small
+		if titleGraphic then titleGraphic.Visible=not small end
+		colBtn.Size=small and UDim2.fromOffset(25,25) or UDim2.fromOffset(32,32)
+		colBtn.Position=UDim2.new(1,small and -4 or -46,.5,0)
+		colBtn.BackgroundTransparency=small and 1 or 0
+		fitTitle(winData.w)
+	end
 	-- as tall as the content, but never off the bottom of the screen (the content scrolls inside)
 	local function fitHeight(top: number?): number
 		local screen = _gui.AbsoluteSize
@@ -2991,7 +3172,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		return _fitWindowHeight(layout.AbsoluteContentSize.Y, winData.top, screen and screen.Y or 0, _WIN_FIT)
 	end
 	local function refit()
-		if not collapsed and not winData.closed then
+		if not collapsed and not busy and not winData.closed then
 			local goal = UDim2.new(0, winData.w, 0, fitHeight())
 			if modern and winData.shown then
 				if goal ~= winData.target then motion(frame,{Size=goal}) end
@@ -3010,8 +3191,13 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		fitWidth(w)
 		local goal = UDim2.new(0, w, 0, collapsed and titleH or fitHeight())
 		if modern then
+			if collapsed then
+				fullSize=UDim2.fromOffset(w,fitHeight())
+				goal=minimizedSize()
+			end
 			winData.target = goal
 			frame.Position = UDim2.new(0,x,0,WIN_Y)
+			if busy then return end
 			if winData.openOnPlace then
 				winData.openOnPlace = nil
 				frame.Size = goal
@@ -3033,9 +3219,10 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	local function moveWindow(x,y)
 		settle()
 		local room = _gui.AbsoluteSize
-		if room.X > 0 then x = math.clamp(x,0,math.max(0,room.X-winData.w)) end
+		local compact=modern and collapsed and not busy
+		if room.X > 0 then x = math.clamp(x,0,math.max(0,room.X-(compact and frame.AbsoluteSize.X or winData.w))) end
 		if room.Y > 0 then
-			local h = modern and fitHeight(0) or (collapsed and titleH or math.max(titleH,frame.AbsoluteSize.Y))
+			local h = compact and compactH or modern and fitHeight(0) or (collapsed and titleH or math.max(titleH,frame.AbsoluteSize.Y))
 			y = math.clamp(y,0,math.max(0,room.Y-h-WIN_Y))
 		end
 		frame.Position = UDim2.fromOffset(x,y)
@@ -3047,13 +3234,35 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	end)
 
 	local function setCollapsed(value: boolean)
+		if busy or collapsed==value or winData.closed then return end
 		collapsed = value
 		if modern then
-			plusStroke.Visible = value
-			if value and winData.closeList then winData.closeList() end
+			busy=true
+			local function resize(size)
+				if not moving() then frame.Size=size; return end
+				local timing=TweenInfo.new(.5/speed,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+				tw(frame,timing,{Size=size}).Completed:Wait()
+			end
+			if value then
+				if winData.closeList then winData.closeList() end
+				fullSize=frame.Size
+				compactTitle(true)
+				winData.target=minimizedSize()
+			else
+				moveWindow(frame.Position.X.Offset,frame.Position.Y.Offset)
+				winData.target=UDim2.fromOffset(math.min(fullSize.X.Offset,winData.w),math.min(fullSize.Y.Offset,fitHeight()))
+			end
 			winData.syncContent()
-			winData.target = UDim2.fromOffset(winData.w,value and titleH or fitHeight())
-			motion(frame,{Size=winData.target})
+			local timing=TweenInfo.new(moving() and .5/speed or 0,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+			tw(colImage,timing,{Rotation=value and 270 or 90})
+			resize(UDim2.new(fullSize.X.Scale,fullSize.X.Offset,0,compactH))
+			if not frame.Parent then return end
+			if not value then compactTitle(false) end
+			resize(winData.target)
+			if not frame.Parent then return end
+			frame.Size=winData.target
+			busy=false
+			winData.syncContent()
 			return
 		end
 		if collapsed then
@@ -3064,7 +3273,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 			twMed(frame, { Size = UDim2.new(0, winData.w, 0, fitHeight()) })
 		end
 	end
-	colBtn.MouseButton1Click:Connect(function() setCollapsed(not collapsed) end)
+	colBtn.Activated:Connect(function() setCollapsed(not collapsed) end)
 	winData.isCollapsed = function() return collapsed end
 	winData.expand      = function() setCollapsed(false) end
 
@@ -3092,7 +3301,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 			or i.UserInputType == Enum.UserInputType.Touch
 		then
 			bringToFront()
-			if dragging or closing then return end
+			if dragging or closing or busy then return end
 			settle()
 			dragging  = i
 			dragStart = i.Position
@@ -3258,7 +3467,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 			for _, mark in marks do mark.BackgroundColor3 = T.ACCENT end
 		end)
 		resize.DragContinue:Connect(function(point)
-			if collapsed or not offset then return end
+			if collapsed or busy or not offset then return end
 			local room = _gui.AbsoluteSize - frame.AbsolutePosition
 			local size = point + offset
 			local w = math.min(math.max(420,math.round(size.X)),math.max(1,room.X))
@@ -3276,7 +3485,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		-- Negative page heights can draw back over the title during a resize.
 		function winData.syncContent()
 			local show = not collapsed and frame.Size.Y.Offset > titleH + 46
-			grip.Visible = show and frame.Size == winData.target
+			grip.Visible = show and not busy and frame.Size == winData.target
 			sidebar.Visible, heading.Visible = show, show
 			if current then current.body.Visible = show end
 		end
@@ -3523,6 +3732,13 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		winData.title = text or "Window"
 		titleLbl.Text = modern and winData.title or string.upper(winData.title)
 		fitTitle(winData.w)
+		if modern and collapsed then
+			winData.target=minimizedSize()
+			if not busy then
+				frame.Size=winData.target
+				moveWindow(frame.Position.X.Offset,frame.Position.Y.Offset)
+			end
+		end
 		_searchChanged()   -- it is listed by its new name, and what it holds says it is in it
 	end
 	function Win:SetPosition(x: number, y: number)
@@ -3563,38 +3779,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 	end
 
 	function Win:Section(text: string)
-		local sec: Frame = Instance.new("Frame")
-		sec.Size                   = UDim2.new(1, 0, 0, 24)
-		sec.BackgroundColor3       = T.SURFACE2
-		sec.BackgroundTransparency = 0
-		sec.LayoutOrder            = nxt()
-		sec.Parent                 = scroll
-		_corner(sec, 5)
-
-		local accentBar: Frame = Instance.new("Frame")
-		accentBar.Size             = UDim2.new(0, 3, 0.7, 0)
-		accentBar.Position         = UDim2.new(0, 0, 0.15, 0)
-		accentBar.BackgroundColor3 = T.ACCENT
-		accentBar.BorderSizePixel  = 0
-		accentBar.Parent           = sec
-		_corner(accentBar, 2)
-
-		local sLbl: TextLabel = Instance.new("TextLabel")
-		sLbl.Size                  = UDim2.new(1, -16, 1, 0)
-		sLbl.Position              = UDim2.new(0, 10, 0, 0)
-		sLbl.BackgroundTransparency = 1
-		sLbl.Text                  = string.upper(text or "")
-		sLbl.TextColor3            = T.ACCENT
-		sLbl.Font                  = Enum.Font.GothamBlack
-		sLbl.TextXAlignment        = Enum.TextXAlignment.Left
-		sLbl.Parent                = sec
-		local function fit(w: number)
-			local th = _fitLabel(sLbl, rowWidth(w) - 16, _STEPS.header)
-			sec.Size = UDim2.new(1, 0, 0, _rowHeight(th, 24, 10))
-		end
-		track(fit)
-
-		updateCanvas()
+		return buildSection(scroll,'Section',string.upper(text or ''),nxt(),Win)
 	end
 
 	function Win:Button(text: string, callback: () -> (), icon: string?)
@@ -3715,7 +3900,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 
 		row.MouseEnter:Connect(function()     twFast(row, { BackgroundColor3 = T.SURFACE2 }) end)
 		row.MouseLeave:Connect(function()     twFast(row, { BackgroundColor3 = T.SURFACE })  end)
-		row.MouseButton1Click:Connect(function()
+		row.Activated:Connect(function()
 			state = not state
 			applyState()
 			if callback then pcall(callback, state) end
@@ -3723,7 +3908,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 
 		findable(text or "Toggle", row)
 		updateCanvas()
-		local Tv = {}
+		local Tv = {Row=row}
 		function Tv:Set(v: boolean) state = v; applyState() end
 		function Tv:Get(): boolean  return state end
 		return Tv
@@ -4611,13 +4796,14 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 
 			row.MouseEnter:Connect(function()    twFast(row, { BackgroundColor3 = T.SURFACE2 }) end)
 			row.MouseLeave:Connect(function()    twFast(row, { BackgroundColor3 = T.SURFACE })  end)
-			row.MouseButton1Click:Connect(function()
+			local function toggleValue()
 				state = not state; applyState()
 				if callback then pcall(callback, state) end
-			end)
+			end
+			row.Activated:Connect(toggleValue)
 			fFind(text or "Toggle", row)
 			updateCanvas()
-			local Tv = {}
+			local Tv = {Row=row}
 			function Tv:Set(v) state = v; applyState() end
 			function Tv:Get()  return state end
 			return Tv
@@ -4732,44 +4918,7 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		end
 
 		function Folder:Section(text: string)
-			local sec: Frame = Instance.new("Frame")
-			sec.Size                   = UDim2.new(1, 0, 0, 22)
-			sec.BackgroundColor3       = T.SURFACE2
-			sec.BackgroundTransparency = 0
-			sec.LayoutOrder            = fnxt()
-			sec.Parent                 = content
-			_corner(sec, 5)
-
-			local accentBar: Frame = Instance.new("Frame")
-			accentBar.Size             = UDim2.new(0, 3, 0.7, 0)
-			accentBar.Position         = UDim2.new(0, 0, 0.15, 0)
-			accentBar.BackgroundColor3 = T.ACCENT
-			accentBar.BorderSizePixel  = 0
-			accentBar.Parent           = sec
-			_corner(accentBar, 2)
-
-			local sLbl: TextLabel = Instance.new("TextLabel")
-			sLbl.Size                  = UDim2.new(1, -16, 1, 0)
-			sLbl.Position              = UDim2.new(0, 10, 0, 0)
-			sLbl.BackgroundTransparency = 1
-			sLbl.Text                  = string.upper(text or "")
-			sLbl.TextColor3            = T.ACCENT
-			sLbl.Font                  = Enum.Font.GothamBlack
-			sLbl.TextXAlignment        = Enum.TextXAlignment.Left
-			sLbl.Parent                = sec
-			if modern then
-				sec.BackgroundTransparency = 1
-				accentBar.Visible = false
-				sLbl.Position = UDim2.fromOffset(1,0)
-				sLbl.Text = text or ""
-				sLbl.TextColor3, sLbl.Font = T.TEXT, Enum.Font.GothamMedium
-			end
-			local function fit(w: number)
-				local th = _fitLabel(sLbl, fRowWidth(w) - 16, modern and _STEPS.row or _STEPS.header)
-				sec.Size = UDim2.new(1, 0, 0, _rowHeight(th, 22, 10))
-			end
-			track(fit)
-			updateCanvas()
+			return buildSection(content,'Section',modern and text or string.upper(text or ''),fnxt(),Folder)
 		end
 
 		function Folder:TextBox(labelText: string, default: string, placeholder: string, callback: (string) -> (), icon: string?)
