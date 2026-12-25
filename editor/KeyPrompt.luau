@@ -16,7 +16,7 @@ local function outline(obj,color)
 	return edge
 end
 
-local function artwork(panel,colors)
+local function artwork(panel,colors,ui)
 	local image=Instance.new('ImageLabel',panel)
 	image.Name,image.BackgroundTransparency,image.Image='Ember',1,''
 	image.Size,image.ScaleType=UDim2.fromScale(1,1),Enum.ScaleType.Crop
@@ -26,13 +26,19 @@ local function artwork(panel,colors)
 	wash.Transparency=NumberSequence.new({
 		NumberSequenceKeypoint.new(0,.28),NumberSequenceKeypoint.new(.38,.79),NumberSequenceKeypoint.new(.74,1),NumberSequenceKeypoint.new(1,1),
 	})
+	if ui.WebMedia then
+		ui.IconImage(image,ui.Artwork..'Ember.png')
+		return
+	end
 	-- The lock screen must still open when Studio has no editable image memory left.
 	local canvas
 	local ok=pcall(function()
 		local enc=game:GetService('EncodingService')
-		local packed=enc:Base64Decode(buffer.fromstring(script.Parent.Appearance.Ember.Value))
+		local assets=game:GetService('AssetService')
+		local ember=assert(script.Parent):FindFirstChild('Ember',true) :: StringValue
+		local packed=enc:Base64Decode(buffer.fromstring(ember.Value))
 		local pixels=enc:DecompressBuffer(packed,Enum.CompressionAlgorithm.Zstd)
-		canvas=assert(game:GetService('AssetService'):CreateEditableImage({Size=Vector2.new(384,264)}))
+		canvas=assert(assets:CreateEditableImage({Size=Vector2.new(384,264)}))
 		canvas:WritePixelsBuffer(Vector2.zero,canvas.Size,pixels)
 		image.ImageContent=Content.fromObject(canvas)
 	end)
@@ -54,7 +60,7 @@ local function show(parent,library,config,onUnlock,onCancel)
 	panel.BackgroundColor3=colors.BG
 	round(panel,18)
 	outline(panel,colors.ACCENT).Transparency=.66
-	artwork(panel,colors)
+	artwork(panel,colors,ui)
 
 	local function label(name,text,size,ink,bold)
 		local l=Instance.new('TextLabel',panel)
@@ -167,7 +173,8 @@ local function show(parent,library,config,onUnlock,onCancel)
 	end)
 	getKey.Activated:Connect(function()
 		if closed then return end
-		message.Text,message.TextColor3='Demo key: '..tostring(config.Key),colors.ACCENT
+		local key=tostring(config.Key)
+		message.Text,message.TextColor3=(ui.Copy(key) and 'Copied: ' or 'Demo key: ')..key,colors.ACCENT
 		focus()
 	end)
 	close.Activated:Connect(function()

@@ -54,7 +54,7 @@ local function indices(compressed,depth,count,checkpoint)
     return out
 end
 
-function Gif.decode(bytes,checkpoint)
+function Gif.decode(bytes,checkpoint,maxSide)
     assert(type(bytes)=='string' and #bytes<=Gif.maxBytes and bytes:match('^GIF8[79]a'),'Invalid GIF header')
     local at=7
     local function take(n)
@@ -85,7 +85,7 @@ function Gif.decode(bytes,checkpoint)
     assert(width>0 and height>0 and width*height<=4194304,'GIF resolution too large')
     take(2)
     local global=palette(flags)
-    local scale=math.min(1,96/math.max(width,height))
+    local scale=math.min(1,(maxSide or 96)/math.max(width,height))
     local w,h=math.max(1,math.round(width*scale)),math.max(1,math.round(height*scale))
     local canvas=buffer.create(w*h*4)
     local frames={}
@@ -111,7 +111,7 @@ function Gif.decode(bytes,checkpoint)
         local x,y,fw,fh,info=word(),word(),word(),word(),byte()
         area+=fw*fh
         assert(fw>0 and fh>0 and x+fw<=width and y+fh<=height,'Invalid GIF dimensions')
-        assert(#frames<240 and area<=32000000,'GIF has too many pixels or frames')
+        assert(#frames<240 and area<=32000000 and (#frames+1)*w*h<=6400000,'GIF has too many pixels or frames')
         local colors=assert(palette(info) or global,'GIF palette missing')
         local depth=byte()
         local data=indices(blocks(true),depth,fw*fh,checkpoint)
@@ -134,7 +134,7 @@ function Gif.decode(bytes,checkpoint)
                 if sx<0 or sx>=fw then continue end
                 local pos=4*(j*w+i)
                 local index=buffer.readu8(data,row+sx)
-                if index~=transparent then buffer.writeu32(pixels,pos,assert(colors[index],'Missing GIF color')) end
+                if index~=transparent then buffer.writeu32(pixels,pos,(assert(colors[index],'Missing GIF color'))) end
                 if disposal==2 then buffer.writeu32(canvas,pos,0) end
             end
         end

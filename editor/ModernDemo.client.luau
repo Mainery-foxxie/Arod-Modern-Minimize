@@ -27,6 +27,8 @@ launcherIcon('',Library:ThemeColors('Violet'))
 local http = game:GetService("HttpService")
 local players = game:GetService("Players")
 local player = players.LocalPlayer
+local textService = game:GetService('TextService')
+local contentProvider = game:GetService('ContentProvider')
 
 local function accountAge(days)
     if days == nil or (days == 0 and game:GetService("RunService"):IsStudio()) then return "Unavailable" end
@@ -208,7 +210,7 @@ local function addProfile(configs, page)
     username:GetPropertyChangedSignal("TextBounds"):Connect(fitName)
     fitName()
 
-    -- Roblox lets the player copy a selection using the keyboard or native menu.
+    -- Keep a selectable field for clients without clipboard access.
     local value = Instance.new("TextBox", info)
     value.Name, value.Text, value.Visible = "CopyValue", "", false
     value.ClearTextOnFocus, value.TextEditable = false, false
@@ -225,6 +227,11 @@ local function addProfile(configs, page)
     end
     value.FocusLost:Connect(finishCopy)
     local function selectValue(text)
+        if Library.UI.Copy(text) then
+            finishCopy()
+            Library:Notify({Title='Copied',Content=text==player.Name and 'Username copied.' or 'User ID copied.',Icon='check',Duration=2})
+            return
+        end
         username.Visible, userId.Visible, stars.Visible = false, false, false
         hint.Text = input.PreferredInput == Enum.PreferredInput.Touch and "Hold text, then tap Copy." or "Press Ctrl+C or Cmd+C."
         value.Text, value.Visible, hint.Visible = text, true, true
@@ -246,7 +253,7 @@ local function addProfile(configs, page)
         text.Size, text.Position = UDim2.new(1,-26,1,0), UDim2.fromOffset(23,0)
         local icon = shape(button,"CopyIcon",0,0,16,16,colors.SURFACE)
         icon.BackgroundTransparency = 1
-        local width = game:GetService("TextService"):GetTextSize(text.Text,12,text.Font,Vector2.new(1000,40)).X
+        local width = textService:GetTextSize(text.Text,12,text.Font,Vector2.new(1000,40)).X
         icon.Position = UDim2.new(0.5,-math.round(width/2)-13,0.5,-8)
         path(icon,"Back",{{4,11},{2,11},{2,2},{11,2},{11,4}},colors.ACCENT,1.5)
         local sheet = shape(icon,"Front",6,6,8,9,colors.SURFACE,2)
@@ -274,6 +281,20 @@ local function addProfile(configs, page)
     local age, clock = detail("AccountAge", "Account age")
     local subscription, crown = detail("Subscription", "Subscription")
     local badge, shield = detail("VerifiedBadge", "Verified badge")
+    local env=getfenv()
+    local joined
+    if type(env.identifyexecutor)=='function' then
+        local ok,executor,version=pcall(env.identifyexecutor)
+        local function clientDetail(key,caption,kind,text)
+            local result,icon=detail(key,caption)
+            Library.UI.Icon(icon,kind,-1,colors.ACCENT)
+            result.Text=text or 'Unavailable'
+            return result
+        end
+        joined=clientDetail('Joined','Joined (est.)','user')
+        clientDetail('Executor','Executor','monitor',ok and executor)
+        clientDetail('Version','Version','layers',ok and version)
+    end
     local face = shape(clock,"Face",1,1,14,14,colors.SURFACE,7)
     face.BackgroundTransparency = 1
     outline(face,colors.ACCENT,1.5)
@@ -284,11 +305,12 @@ local function addProfile(configs, page)
     path(shield,"Check",{{5,7},{7,9},{11,5}},colors.ACCENT,1.5)
     local function fitPills()
         local wide = details.AbsoluteSize.X >= 394
-        details.Size = UDim2.new(1,0,0,wide and 58 or 136)
+        details.Size = UDim2.new(1,0,0,wide and math.ceil(#pills/3)*66-8 or #pills*48-8)
         for i,parts in ipairs(pills) do
             local pill, title, result = table.unpack(parts)
+            local column=(i-1)%3
             pill.Size = wide and UDim2.new(1/3,-4,0,58) or UDim2.new(1,0,0,40)
-            pill.Position = wide and UDim2.new((i-1)/3,(i-1)*2,0,0) or UDim2.fromOffset(0,(i-1)*48)
+            pill.Position = wide and UDim2.new(column/3,column*2,0,math.floor((i-1)/3)*66) or UDim2.fromOffset(0,(i-1)*48)
             title.Position = UDim2.fromOffset(36,wide and 9 or 11)
             title.Size = UDim2.new(1,wide and -40 or -142,0,18)
             result.Position = wide and UDim2.fromOffset(36,30) or UDim2.new(1,-104,0,11)
@@ -298,9 +320,74 @@ local function addProfile(configs, page)
     end
     details:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPills)
     fitPills()
+    local hardware
+    if type(env.gethwid)=='function' then
+        hardware=shape(page,'HardwareID',0,0,0,0,colors.SURFACE,9)
+        hardware.LayoutOrder,hardware.Size=details.LayoutOrder+1,UDim2.new(1,0,0,56)
+        outline(hardware,colors.BORDER,1).Transparency=.45
+        local lockIcon=Library.UI.Icon(hardware,'lock',11,colors.ACCENT)
+        lockIcon.Position=UDim2.fromOffset(11,19)
+        label(hardware,'Title','HWID',36,18,13,true)
+        local field=label(hardware,'Value','',12,52,13,false)
+        field.Font=Enum.Font.Code
+        field:SetAttribute('PreviewFont',true)
+        field.TextTruncate,field.TextWrapped,field.Visible=Enum.TextTruncate.None,true,false
+        local function action(key,caption,x)
+            local b=Instance.new('TextButton',hardware)
+            b.Name,b.Text,b.Font,b.TextSize=key,caption,Enum.Font.GothamMedium,13
+            b.TextColor3,b.BackgroundColor3=colors.TEXT,colors.SURFACE2
+            b.Position,b.Size=UDim2.new(1,x,0,6),UDim2.fromOffset(64,44)
+            Instance.new('UICorner',b).CornerRadius=UDim.new(0,7)
+            return b
+        end
+        local show=action('Show','Show',-142)
+        local copy=action('Copy','Copy',-72)
+        local function fitHardware()
+            -- AutomaticSize can clip a long, unbroken ID to its first line.
+            local width=math.max(80,hardware.AbsoluteSize.X-28)
+            local height=field.Visible and textService:GetTextSize(field.Text,field.TextSize,field.Font,Vector2.new(width,10000)).Y+4 or 0
+            field.Size=UDim2.new(1,-24,0,height)
+            hardware.Size=UDim2.new(1,0,0,field.Visible and 64+height or 56)
+        end
+        local function hide()
+            field.Text,field.Visible,show.Text='',false,'Show'
+            fitHardware()
+        end
+        -- Read only on an explicit Show or Copy. Never include the identifier in profile data.
+        local function identifier()
+            local ok,id=pcall(env.gethwid)
+            if ok and type(id)=='string' and id:find('%S') then return id end
+            Library:Notify({Title='HWID unavailable',Content='Could not read the hardware ID.',Icon='lock'})
+            return nil
+        end
+        show.Activated:Connect(function()
+            if field.Visible then hide(); return end
+            local id=identifier()
+            if not id then return end
+            field.Text,field.Visible,show.Text=id,true,'Hide'
+            fitHardware()
+            task.defer(function()
+                if field.Visible and page.Parent then page.CanvasPosition=Vector2.new(0,page.AbsoluteCanvasSize.Y) end
+            end)
+        end)
+        copy.Activated:Connect(function()
+            local id=identifier()
+            if not id then return end
+            local copied=Library.UI.Copy(id)
+            Library:Notify({Title=copied and 'Copied' or 'Clipboard unavailable',Content=copied and 'HWID copied.' or 'Could not copy the HWID.',Icon='lock',Duration=2})
+        end)
+        hardware:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitHardware)
+        for _,obj in {hardware,page,page.Parent,page.Parent.Sidebar} do
+            obj:GetPropertyChangedSignal('Visible'):Connect(function() if not obj.Visible then hide() end end)
+        end
+        Library.Gui:GetPropertyChangedSignal('Enabled'):Connect(hide)
+        local blur=input.WindowFocusReleased:Connect(hide)
+        hardware.Destroying:Once(function() blur:Disconnect() end)
+    end
     local function refreshDetails()
-        presence.Visible = player.Presence == Enum.PlayerPresence.Connected
+        presence.Visible = player.Presence.Name == 'Connected'
         age.Text = accountAge(player.AccountAge)
+        if joined then joined.Text=os.date('!%d %b %Y',os.time()-player.AccountAge*86400) end
         subscription.Text = player.HasRobloxSubscription and "Active" or "Inactive"
         badge.Text = player.HasVerifiedBadge and "Yes" or "No"
     end
@@ -403,11 +490,12 @@ local function addProfile(configs, page)
         card.Visible = true
         activity.Text, friendAge.Text = "Checking…", "Unavailable"
         local peer = players:GetPlayerByUserId(id)
-        if peer then
+        if peer and game:GetService('RunService'):IsStudio() then
             friendAge.Text = "Checking…"
             task.spawn(function()
                 local ok, days = pcall(function()
-                    local lookup = game:GetService("ReplicatedStorage").ArodFriendAge
+                    local lookup = game:GetService("ReplicatedStorage"):FindFirstChild('ArodFriendAge') :: RemoteFunction
+                    if not lookup then return nil end
                     local ageDays, retryAfter = lookup:InvokeServer(peer)
                     if retryAfter then
                         task.wait(retryAfter)
@@ -478,7 +566,7 @@ local function addProfile(configs, page)
         for i = #urls, 1, -1 do images[urls[i]].Parent.Parent = friendsView end
         if #urls == 0 then return end
         task.spawn(function()
-            game:GetService("ContentProvider"):PreloadAsync(urls,function(url, result)
+            contentProvider:PreloadAsync(urls,function(url, result)
                 local image = images[url]
                 if image and image.Parent and result == Enum.AssetFetchStatus.Success then
                     image.Initial.Visible, image.Image = false, url
@@ -513,6 +601,7 @@ local function addProfile(configs, page)
         selected, card.Visible = nil, false
         subnav.Visible = section ~= nil
         info.Visible, row.Visible, details.Visible = onProfile, onProfile, onProfile
+        if hardware then hardware.Visible=onProfile end
         friendsView.Visible = section == "Friends"
         if not section then return end
         page.CanvasPosition = Vector2.zero
@@ -526,7 +615,7 @@ local function addProfile(configs, page)
     if player.UserId > 0 then
         local url = "rbxthumb://type=AvatarHeadShot&id="..player.UserId.."&w=150&h=150"
         task.spawn(function()
-            game:GetService("ContentProvider"):PreloadAsync({url}, function(_, status)
+            contentProvider:PreloadAsync({url}, function(_, status)
                 if status ~= Enum.AssetFetchStatus.Success or not footer.Parent then return end
                 thumb = url
                 portrait.Initial.Visible,portrait.Image = false,url
@@ -802,7 +891,7 @@ end
 local function build()
     Library:SetTheme("Violet")
     local function motionAnchor(closing)
-        local prompt=script.Parent:FindFirstChild('KeyPrompt')
+        local prompt=Library.Gui:FindFirstChild('KeyPrompt')
         return not closing and prompt and prompt.Panel.Orbit or reopen
     end
     local Window = Library:CreateWindow('Arod','Modern',{icon='orbit',hideOnClose=true,motionAnchor=motionAnchor})
@@ -1123,7 +1212,8 @@ local function build()
         status("Loaded "..name..". Original profiles kept.")
         if notifications:Get() then Library:Notify({Title="Profile imported",Content=name,Icon="check"}) end
     end)
-    configs:ButtonRow("Select all",function()
+    configs:ButtonRow(Library.UI.CanCopy and 'Copy JSON' or 'Select all',function()
+        if Library.UI.Copy(doc:Get()) then status('Settings JSON copied.'); return end
         doc.Box:CaptureFocus()
         doc.Box.CursorPosition=#doc:Get()+1
         doc.Box.SelectionStart=1
@@ -1172,7 +1262,7 @@ local function openEditor(remember)
 end
 local function open()
     reopen.Visible=false
-    if not KeySystem.Enabled or remembered then return openEditor(remembered) end
+    if not KeySystem.Enabled or remembered then openEditor(remembered); return end
     local prompt=require(script:WaitForChild('KeyPrompt'))
     prompt.Show(script.Parent,Library,KeySystem,openEditor,function() reopen.Visible=true end)
 end
@@ -1200,8 +1290,8 @@ reopen.Activated:Connect(function(input)
     local kind = input.UserInputType
     if reopen.Visible and kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then open() end
 end)
-script.Parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-    local limit = script.Parent.AbsoluteSize - reopen.AbsoluteSize
+Library.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+    local limit = Library.Gui.AbsoluteSize - reopen.AbsoluteSize
     local pos = reopen.Position
     local x = math.clamp(pos.X.Offset, 0, math.max(0, limit.X))
     local y = math.clamp(pos.Y.Offset, 0, math.max(0, limit.Y))

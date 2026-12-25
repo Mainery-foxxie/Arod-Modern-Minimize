@@ -6,6 +6,9 @@ return function(lib, gui, userPage)
 		assert(condition, label)
 		checks += 1
 	end
+	test(lib.UI.MediaId('rbxassetid://00123','Image')=='123','media keeps Roblox asset IDs')
+	test(not lib.UI.MediaId('https://127.0.0.1/asset.png','Image'),'local addresses rejected')
+	if not lib.UI.CanCopy then test(not lib.UI.Copy('Arod'),'manual copy fallback') end
 	if userPage then
 		test(userPage:FindFirstChild('ConfigSummary') and userPage.ConfigSummary:FindFirstChild('Value'),'config summary')
 		local palette=userPage.ThemeSwatches

@@ -1,0 +1,51 @@
+-- Run on an unlocked Real editor. Pass a marker only when testing the system clipboard.
+return function(lib, marker)
+    local ui=lib.UI
+    local palette=assert(lib.Gui:FindFirstChild('ThemeSwatches',true),'Unlock the editor first')
+    local page=palette.Parent
+    local details=page.AccountDetails
+    local name,version=identifyexecutor()
+    assert(details:FindFirstChild('ExecutorPill') and details.ExecutorPill.Executor.Text==name,'Missing executor name')
+    assert(details.VersionPill.Version.Text==version,'Wrong executor version')
+    local age=game:GetService('Players').LocalPlayer.AccountAge
+    assert(details.AccountAgePill.AccountAge.Text==age..(age==1 and ' day' or ' days'),'Wrong account age')
+    assert(details.JoinedPill.Joined.Text==os.date('!%d %b %Y',os.time()-age*86400),'Wrong estimated join date')
+    local hw=assert(page:FindFirstChild('HardwareID'),'Missing HWID row')
+    assert(hw.Value.Text=='' and not hw.Value.Visible and hw.Show.Text=='Show' and hw.Copy.Visible,'HWID must start hidden')
+    local site,count,seen=0,0,{}
+    for _,tile in palette:GetChildren() do
+        local b=tile:FindFirstChild('Banner')
+        if not b then continue end
+        local atlas=b.ImageContent.Object
+        assert(atlas and b.Visible and not tile.Swatch.Visible,'Missing banner: '..tile.Name)
+        assert(atlas.Size==Vector2.new(720,300) and b.ImageRectSize==Vector2.new(180,60),'Bad artwork size')
+        local pixels=atlas:ReadPixelsBuffer(b.ImageRectOffset,b.ImageRectSize)
+        local digest=crypt.hash(buffer.tostring(pixels),'sha256')
+        assert(not seen[digest],'Duplicate crop: '..tile.Name)
+        seen[digest]=true
+        count+=1
+        if tile:GetAttribute('Category')=='Website Themes' then site+=1 end
+        if tile.Name=='Voxlis' then
+            assert(digest=='a0e786228d21dbf665941f38ed8083b4f490aa1a854e9ce3cc2bde2148c69442','Wrong Voxlis artwork')
+        end
+    end
+    assert(count==19 and site==10 and palette:FindFirstChild('Voxlis'),'Incomplete gallery')
+    local png='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png'
+    assert(ui.MediaId and ui.MediaId(' '..png..' ','Image')==png,'Public image URL rejected')
+    assert(ui.MediaId('https://create.roblox.com/store/asset/123/Test','Image')=='123')
+    assert(ui.ResolveMedia('123','Image')=='rbxassetid://123')
+    for _,url in {'http://i.imgur.com/a.png','https://i.imgur.com@localhost/a.png','https://i.imgur.com/a.luau',
+        'https://i.imgur.com.evil.example/a.jpg','https://127.0.0.1/a.png','https://i.imgur.com/a.png\nX:1',
+        'https://cdn.discordapp.com/api/test.png','file:///a.png','rbxasset://Arod/media/test.png'} do
+        assert(not ui.MediaId(url,'Image'),url)
+    end
+    assert(not ui.MediaId(png,'Video') and not ui.MediaId(png,'Audio'))
+    local uri=assert(ui.ResolveMedia(png,'Image'))
+    assert(uri:match('^rbxasset://') and ui.ResolveMedia(png,'Image')==uri,'Custom image not cached')
+    local assets: any=game:GetService('AssetService')
+    local image=assert(assets:CreateEditableImageAsync(Content.fromUri(uri)))
+    assert(image.Size==Vector2.new(384,264),'Unexpected Ember image')
+    image:Destroy()
+    if marker then assert(ui.Copy and ui.Copy(marker),'Real clipboard unavailable') end
+    return {banners=count,website=site,ember='384x264',clipboard=marker~=nil,executor=name,version=version,ageDays=age,hwidHidden=true}
+end

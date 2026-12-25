@@ -1710,6 +1710,103 @@ local function assetId(source)
     return id
 end
 
+-- Keep media files separate from the session-only config store above.
+local env=getfenv()
+local webMedia=type(env.request)=='function' and type(env.getcustomasset)=='function'
+    and type(env.writefile)=='function' and type(env.crypt)=='table' and type(env.crypt.hash)=='function'
+local function copyText(text)
+    if type(env.setclipboard)~='function' or type(text)~='string' or text=='' then return false end
+    local ok,result=pcall(env.setclipboard,text)
+    return ok and result~=false
+end
+
+local artwork='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/'
+local originals={
+    [artwork..'ThemeBanners.png']='32da66206a37ea0b1d2358ca42d39888985c2b7b653c7a71c2d4931ce4180931',
+    [artwork..'Ember.png']='6e5cbdeb4f4c311fa2df4f2818a2349ee2021d179d2092105208ac51fc157fe8',
+    [artwork..'Lanterns.gif']='5609c4118a0df94b3b0f17023ebc1383bead476591d820ee03e740b0770447ec',
+    [artwork..'Lanterns-Wallpaper.gif']='2aeae91a66c01c7927820be15490a0e10ff51964c6a62b630ef0507af194242f',
+}
+local formats={png='Image',jpg='Image',jpeg='Image',webp='Image',gif='GIF',webm='Video',mp4='Video',
+    ogg='Audio',mp3='Audio',wav='Audio'}
+local function mediaId(value,kind)
+    if type(value)~='string' or #value>1024 or value:find('%c') then return nil end
+    local id=assetId(value)
+    if id then return id end
+    if not webMedia then return nil end
+    local url=value:match('^%s*(.-)%s*$')
+    if url:find('[%s\\#]') then return nil end
+    local host,path=url:lower():match('^https://([%w%.%-]+)(/[^?]*)')
+    if not path or path:find('..',1,true) then return nil end
+    local ext=path:match('%.(%w+)$')
+    if not ext or not formats[ext] or formats[ext]~=kind then return nil end
+    if host=='cdn.discordapp.com' or host=='media.discordapp.net' then
+        if not path:match('^/attachments/%d+/%d+/[%w_%.%%%-]+$') then return nil end
+    elseif host~='raw.githubusercontent.com' and host~='i.imgur.com'
+        and not host:match('^media%d*%.giphy%.com$') and not host:match('^media%d*%.tenor%.com$') then return nil end
+    return url,ext
+end
+
+local function matchesFormat(data,ext)
+    if ext=='png' then return data:sub(1,8)=='\137PNG\r\n\26\n' end
+    if ext=='jpg' or ext=='jpeg' then return data:sub(1,3)=='\255\216\255' end
+    if ext=='gif' then return data:match('^GIF8[79]a')~=nil end
+    if ext=='webp' or ext=='wav' then return data:sub(1,4)=='RIFF' and data:sub(9,12)==(ext=='wav' and 'WAVE' or 'WEBP') end
+    if ext=='webm' then return data:sub(1,4)=='\26\69\223\163' end
+    if ext=='mp4' then return data:sub(5,8)=='ftyp' end
+    if ext=='ogg' then return data:sub(1,4)=='OggS' end
+    return ext=='mp3' and (data:sub(1,3)=='ID3' or (data:byte(1)==255 and (data:byte(2) or 0)>=224))
+end
+
+-- Real adds two long directory names to the published path. Keep the filename short.
+local function mediaPath(hash,ext)
+    return 'Arod/media/'..hash:sub(1,16)..'.'..ext
+end
+
+local function download(url,ext)
+    local digest=originals[url]
+    local file=digest and mediaPath(digest,ext)
+    if file and env.isfile and env.readfile and env.isfile(file) then
+        local data=env.readfile(file)
+        if env.crypt.hash(data,'sha256')==digest then return file,data end
+    end
+    local response=env.request({Url=url,Method='GET'})
+    local data=response.Body
+    local limit=ext=='gif' and 5 or formats[ext]=='Image' and 8 or 24
+    if response.StatusCode~=200 or type(data)~='string' or #data>limit*1024*1024 or not matchesFormat(data,ext) then return nil end
+    local hash=env.crypt.hash(data,'sha256')
+    if digest and hash~=digest then return nil end
+    file=mediaPath(hash,ext)
+    env.writefile(file,data)
+    return file,data
+end
+
+local resolved,pending={},{}
+local function resolveMedia(value,kind)
+    local url,ext=mediaId(value,kind)
+    if not url then return nil end
+    if not ext then return 'rbxassetid://'..url end
+    if resolved[url] then return resolved[url] end
+    if pending[url] then return pending[url].Event:Wait() end
+    local signal=Instance.new('BindableEvent')
+    pending[url]=signal
+    local ok,result=pcall(function()
+        local path,data=download(url,ext)
+        if not path then return nil end
+        -- GIF animation needs the original frame timings and bytes.
+        if kind=='GIF' then return data end
+        local uri=env.getcustomasset(path)
+        if type(uri)=='string' and uri:match('^rbxasset://') then return uri end
+        return nil
+    end)
+    if not ok then result=nil end
+    if kind~='GIF' then resolved[url]=result end
+    pending[url]=nil
+    signal:Fire(result)
+    signal:Destroy()
+    return result
+end
+
 -- Cursor layers use the supplied art when it loads. A missing asset must never hide the only pointer.
 do
 	local catalog = {
@@ -1835,8 +1932,8 @@ do
 		end
 		local custom=item.Image:match('%S')~=nil
 		local id=if custom then assetId(item.Image) else '111611945515467'
-		if not id then restore(); return end
-		local uri='rbxassetid://'..id
+		local uri=id and 'rbxassetid://'..id or resolved[item.Image]
+		if not uri then restore(); return end
 		if img.Image~=uri then img.Image=uri end
 		local size=math.clamp(item.Size,1,256)*2
 		holder.Position,holder.Size=UDim2.fromOffset(pt.X,pt.Y),UDim2.fromOffset(size,size)
@@ -1930,10 +2027,10 @@ do
 end
 
 local function iconSource(value)
-    if type(value) ~= 'string' or #value > 256 then return nil end
+    if type(value) ~= 'string' or #value > 1024 then return nil end
     local source = value:match('^%s*(.-)%s*$')
     if assetId(source) then return source end
-    -- External links are stored as text only. Roblox images must use an asset ID.
+    -- Keep existing text-only links portable across runtimes.
     if source:match('^https://[%w%.%-]+/[^%s%z]+$') and not source:find('%c') then return source end
     return nil
 end
@@ -2258,19 +2355,29 @@ function Lib:Notify(options)
 	return notice
 end
 
--- IsLoaded can change without a signal. Preload off the input thread and ignore superseded requests.
-local function iconImage(image,uri,display)
-    image.Image=uri
-    display(uri~='' and image.IsLoaded)
-    if uri=='' or image.IsLoaded then return end
-    task.spawn(function()
+-- IsLoaded can change without a signal. Ignore results for a previous selection.
+local imageRequests=setmetatable({},{__mode='k'})
+local function iconImage(image,value,display)
+    imageRequests[image]=value
+    local remote=value:match('^https://')
+    image.Image=remote and '' or value
+    if value=='' or (not remote and image.IsLoaded) then
+        if display then display(value~='') end
+        return
+    end
+    task.defer(function()
+        local uri=remote and resolveMedia(value,'Image') or (not remote and value)
+        if not image.Parent or imageRequests[image]~=value then return end
+        if not uri then if display then display(false) end; return end
+        image.Image=uri
+        if not display then return end
         local loaded=false
         local ok=pcall(function()
             ContentProvider:PreloadAsync({uri},function(_,status)
                 loaded=status==Enum.AssetFetchStatus.Success
             end)
         end)
-        if image.Parent and image.Image==uri then display(image.IsLoaded or (ok and loaded)) end
+        if image.Parent and imageRequests[image]==value and image.Image==uri then display(image.IsLoaded or (ok and loaded)) end
     end)
 end
 
@@ -2279,7 +2386,8 @@ function Lib:SetReopenIcon(button: TextButton | ImageButton, value: string?)
     local old = button:FindFirstChild("ReopenIcon")
     if old then old:Destroy() end
     local name = (value or ""):lower():match("^%s*(.-)%s*$")
-    local id = assetId(name)
+    local id = mediaId(value,'Image')
+    local uri = id and (id:match('^%d+$') and 'rbxassetid://'..id or id) or ''
     local named = table.find(customIcons,name) or name=='house' or name=='random'
     local caption = if button:IsA('TextButton') then button else nil
     if caption then caption.TextTransparency = 0
@@ -2290,7 +2398,7 @@ function Lib:SetReopenIcon(button: TextButton | ImageButton, value: string?)
         image.Size, image.Position = UDim2.new(1,-12,1,-12), UDim2.fromOffset(6,6)
         image.ScaleType = Enum.ScaleType.Fit
         image.Parent = button
-        iconImage(image,'rbxassetid://'..id,function(loaded)
+        iconImage(image,uri,function(loaded)
             caption.TextTransparency = loaded and 1 or 0
         end)
     elseif named or not caption then
@@ -2301,7 +2409,7 @@ function Lib:SetReopenIcon(button: TextButton | ImageButton, value: string?)
         if caption then caption.TextTransparency = 1
         else
             symbol:SetAttribute('KeepColor',true)
-            iconImage(button,id and 'rbxassetid://'..id or '',function(loaded)
+            iconImage(button,uri,function(loaded)
                 if symbol.Parent then symbol.Visible=not loaded end
             end)
         end
@@ -2334,6 +2442,7 @@ local function switchTrack(row, initial)
 end
 
 Lib.UI = {Icon=modernIcon, IconImage=iconImage, Tint=tintIcon, Switch=switchTrack, Slider=bindSlider, AssetId=assetId, Colors=T, Tween=tw, Curve=curveFor,
+	WebMedia=webMedia, Artwork=artwork, MediaId=mediaId, ResolveMedia=resolveMedia, CanCopy=type(env.setclipboard)=='function', Copy=copyText,
 	SearchItems=_searchItems, SearchFilter=_searchFilter}
 
 local function fieldRow(parent, order, title, icon, width, track, isKey, modern)
@@ -2638,9 +2747,10 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		if reusable and name=='' then name=titleIcon or '' end
 		titleTextX = 10
 		local custom = customName(name)
-		local id = assetId(name)
+		local id = mediaId(name,'Image')
         if id then
-            titleGraphic = _makeIcon(titleBar, 'rbxassetid://'..id, 20, Color3.new(1,1,1))
+            titleGraphic = _makeIcon(titleBar, '', 20, Color3.new(1,1,1))
+            iconImage(titleGraphic,id:match('^%d+$') and 'rbxassetid://'..id or id)
             titleGraphic.Name = 'CustomImage'
             titleGraphic.Position = UDim2.new(0,modern and 14 or 6,0.5,-10)
             titleGraphic.ZIndex = 12
@@ -4811,14 +4921,15 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
                 selected=raw or source
                 local id=assetId(selected)
                 local external=raw and not id
+                local textOnly=external and not mediaId(selected,'Image')
                 input:Set(selected)
-                detail.Text=if id then 'Asset '..id elseif external then 'Link saved as text' elseif selected=='' then 'No icon selected' else selected
+                detail.Text=if id then 'Asset '..id elseif textOnly then 'Link saved as text' elseif external then 'Linked image' elseif selected=='' then 'No icon selected' else selected
                 preview.Text=if external then 'Link' else '+'
                 preview.TextSize=external and 12 or 22
                 Lib:SetReopenIcon(preview,selected)
-                Win:SetTitle(winData.title,external and '' or selected)
+                Win:SetTitle(winData.title,textOnly and '' or selected)
                 draw()
-                message(external and 'Upload to Roblox and use its image ID to display this link.' or 'Used for the title and as the default reopen icon.')
+                message(textOnly and 'Use a Roblox ID or a supported direct image URL to display this icon.' or 'Used for the title and as the default reopen icon.')
                 return true
             end
             function ref:Add(value)

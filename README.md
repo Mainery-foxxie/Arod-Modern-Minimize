@@ -4,10 +4,21 @@ One client-side Luau library with two window layouts. **Modern** uses a resizabl
 
 - [Raw library](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/Arod.luau)
 - [Modern example](examples/Modern.client.luau) · [Minimize example](examples/Minimize.client.luau)
+- [Download Arod for Real](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/ArodReal.luau)
 - [Download the full Arod editor for Roblox Studio](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/ArodEditor.rbxlx)
 - [Image and icon manifest](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/manifest.json)
 
-## Open the full editor
+## Open in Real
+
+Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`, then enter the key. The single file contains all client code. On first use it downloads the four artwork files from this repository, verifies their SHA-256 checksums, and caches them in `Arod/media` in the Real workspace.
+
+**User Info → Profile** shows the account age in days, an estimated join date in UTC, and the executor name and version. Scroll down to **HWID**. **Show** reveals the hardware ID until you hide it, leave the profile, close the window or switch apps. **Copy** writes it to the system clipboard without revealing it. Arod keeps it out of saved settings and network requests. Clipboard history may retain a copy.
+
+**Copy username**, **Copy ID**, **Copy JSON** and the copy buttons in the settings reference use `setclipboard`. Export JSON before restarting to keep your settings. Media links, including query strings, are part of exported settings. Remove private links before sharing a profile.
+
+In **Appearance → Background**, select **+ → Image**, paste the [Ember PNG](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png) URL, and choose **Use URL**. Real accepts Roblox IDs and direct HTTPS file links on raw GitHub, Discord attachments, Imgur, GIPHY and Tenor. The file extension must match the content. Images support PNG, JPEG and WebP (8 MiB); backgrounds and the reopen icon also accept GIF (5 MiB). Video links use WebM or MP4 and audio links use MP3, OGG or WAV (24 MiB). Playback depends on client codec support. Use media you have permission to use.
+
+## Open in Studio
 
 Open `ArodEditor.rbxlx` in Roblox Studio, press **Play**, and enter `AROD-DEMO`. This key demonstrates the prompt. Keep real access checks on the server.
 
@@ -19,7 +30,7 @@ Select **URL**, paste a Roblox audio asset ID or a Creator Store audio link that
 
 Music starts at 50% volume. **Only When Focused** pauses playback when Roblox loses focus. **Titlebar Visualizer** shows four bars based on the current track. Disabling animations or enabling reduced motion turns off the moving bars.
 
-## Use in Studio
+## Use the standalone library in Studio
 
 1. Add a ModuleScript named `Arod` to `ReplicatedStorage`. Paste in [Arod.luau](Arod.luau).
 2. Copy either example into a LocalScript in `StarterPlayerScripts` and press Play.
@@ -47,7 +58,7 @@ The editor download already includes `ReplicatedStorage.Arod`. Create your windo
 
 The manifest includes direct download URLs, file sizes and SHA-256 checksums. Platform icons and cursors keep their Roblox asset IDs. Other icons are drawn in Luau. Theme names and logos belong to their respective owners.
 
-The demo embeds both GIFs and the PNGs, so it can start with HTTP disabled. Pasting either lantern URL from the manifest into **Reopen image** selects the bundled launcher. Other supported direct GIF links require HTTP requests enabled in a local Studio session.
+The Studio demo embeds both GIFs and the PNGs, so it can start with HTTP disabled. Pasting either lantern URL from the manifest into **Reopen image** selects the bundled launcher. Other supported direct GIF links require HTTP requests enabled in a local Studio session.
 
 ## Build and verify
 
@@ -56,7 +67,8 @@ The prebuilt `.rbxlx` works without Python. To rebuild it from the [editor sourc
 ```sh
 python build_editor.py MyArod.rbxlx
 python build_editor.py --from-github MyArodOnline.rbxlx
+python build_real.py MyArodReal.luau
 python -m unittest discover -s tests -v
 ```
 
-The first command uses the checked-in images. The second downloads the four assets, checks their sizes and hashes, and uses the same local Luau source. Both commands require a new output filename. The test compares the distributed `ArodEditor.rbxlx` with the source scripts, every wallpaper frame and its timing.
+The first command uses the checked-in images. The second downloads the four assets, checks their sizes and hashes, and uses the same local Luau source. The third bundles the client modules for Real. Use a new output filename for each build. The tests compare the distributed scripts to the source and check every Studio wallpaper frame and its timing. [RealTests.luau](tests/RealTests.luau) checks the unlocked Real editor, including the 19 gallery images.

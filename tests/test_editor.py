@@ -2,6 +2,9 @@
 import base64
 import hashlib
 import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from compression import zstd
 from pathlib import Path
@@ -13,6 +16,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class EditorTest(unittest.TestCase):
+    def test_real_distribution(self):
+        script = ROOT / 'ArodReal.luau'
+        self.assertTrue(script.is_file(), 'Missing single-file Real editor')
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / script.name
+            subprocess.run([sys.executable, ROOT / 'build_real.py', out], check=True)
+            self.assertEqual(out.read_bytes(), script.read_bytes())
+
     def test_public_demo(self):
         root = ET.parse(ROOT / 'ArodEditor.rbxlx').getroot()
         items = {node.get('referent'): node for node in root.iter('Item')}

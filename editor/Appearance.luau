@@ -129,6 +129,12 @@ local function unitOf(key)
     if key:match('Opacity$') or key:match('Transparency$') or key=='BackgroundStrength' or key=='BackgroundSaturation' then return '%' end
     return 'px'
 end
+local function mediaSource(ui,key,value)
+    if key=='ReopenImage' then return Gif.source(value) or ui.MediaId(value,'Image') or ui.MediaId(value,'GIF') end
+    if key=='Image' then return ui.MediaId(value,'Image') or ui.MediaId(value,'GIF') end
+    return ui.MediaId(value,key=='CursorImage' and 'Image' or key)
+end
+
 local function valid(data, ui)
     if type(data)~='table' then return false end
     local tracks={}
@@ -145,7 +151,7 @@ local function valid(data, ui)
             for i,track in v do
                 count+=1
                 if type(i)~='number' or i%1~=0 or i<1 or i>#v or type(track)~='table' then return false end
-                if type(track.id)~='string' or ui.AssetId(track.id)~=track.id or tracks[track.id] then return false end
+                if type(track.id)~='string' or ui.MediaId(track.id,'Audio')~=track.id or tracks[track.id] then return false end
                 if type(track.name)~='string' or #track.name>64 or not track.name:find('%S') or track.name:find('%c') then return false end
                 for field in track do if field~='name' and field~='id' then return false end end
                 tracks[track.id]=true
@@ -154,7 +160,7 @@ local function valid(data, ui)
         elseif key=='MusicTrack' then continue
         elseif key=='ReopenImage' and Gif.source(v) then continue
         elseif key=='Image' or key=='Video' or key=='CursorImage' or key=='ReopenImage' then
-            if v~='' and ui.AssetId(v)~=v then return false end
+            if v~='' and mediaSource(ui,key,v)~=v then return false end
         elseif key=='StandardEasing' or key=='SoftEasing' then
             if not ui.Curve(v) then return false end
         elseif type(v)=='string' and v~='' and not v:match('^#%x%x%x%x%x%x$') then return false end
@@ -390,7 +396,7 @@ local function reference(frame,ui,root,prefs,show)
     end
     panel:GetPropertyChangedSignal('AbsoluteSize'):Connect(fit)
     fit()
-    local all={}
+    local all: {{[string]: any}}={}
     local function group(name,items,advanced)
         local section={name=name,items=items,advanced=advanced}
         table.insert(all,section)
@@ -439,7 +445,10 @@ local function reference(frame,ui,root,prefs,show)
             box.CursorPosition,box.SelectionStart=#box.Text+1,1
             info.Text=Input.PreferredInput==Enum.PreferredInput.Touch and 'Hold the selection, then tap Copy.' or 'Selected. Press Ctrl+C or Cmd+C to copy.'
         end
-        copy.Activated:Connect(function() box:CaptureFocus(); selectValue() end)
+        copy.Activated:Connect(function()
+            if ui.Copy(box.Text) then info.Text='Copied '..key..'.'; return end
+            box:CaptureFocus(); selectValue()
+        end)
         box.Focused:Connect(function()
             task.defer(function() if box:IsFocused() then selectValue() end end)
         end)
@@ -831,7 +840,7 @@ local function filterPixels(src,size,saturation,radius)
     return out
 end
 
-local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme,openSaved)
+local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme,openSaved,artReady)
     local ui=lib.UI
     local colors=ui.Colors
     local categories=theme.categories
@@ -855,18 +864,43 @@ local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme
     savedButton.AutoButtonColor=true
     round(savedButton,8); outline(savedButton,colors.BORDER)
     savedButton.Activated:Connect(openSaved)
-    local atlas
+    local atlas,loading
     local function loadAtlas()
         local data=script:FindFirstChild('ThemeBanners')
-        if not data then return end
-        local enc=game:GetService('EncodingService')
-        local rgba=enc:DecompressBuffer(enc:Base64Decode(buffer.fromstring(data.Value)),Enum.CompressionAlgorithm.Zstd)
         local size=Vector2.new(720,300)
-        local image=Assets:CreateEditableImage({Size=size})
+        local image
+        if data then
+            local enc=game:GetService('EncodingService')
+            local rgba=enc:DecompressBuffer(enc:Base64Decode(buffer.fromstring(data.Value)),Enum.CompressionAlgorithm.Zstd)
+            image=Assets:CreateEditableImage({Size=size})
+            if image then image:WritePixelsBuffer(Vector2.zero,size,rgba) end
+        elseif ui.WebMedia then
+            local uri=ui.ResolveMedia(ui.Artwork..'ThemeBanners.png','Image')
+            if uri then image=Assets:CreateEditableImageAsync(Content.fromUri(uri)) end
+        end
         if not image then return end
-        image:WritePixelsBuffer(Vector2.zero,size,rgba)
+        if not palette.Parent or image.Size~=size then image:Destroy(); return end
         atlas=image
         palette.Destroying:Once(function() image:Destroy() end)
+        for _,tile in tiles do
+            local banner=tile:FindFirstChild('Banner')
+            if banner then
+                banner.ImageContent=Content.fromObject(image)
+                tile.Swatch.Visible,banner.Visible=false,true
+            end
+        end
+    end
+    local function ensureAtlas()
+        if atlas or loading then return end
+        if not ui.WebMedia then pcall(loadAtlas); return end
+        loading=true
+        task.defer(function()
+            local ok=pcall(loadAtlas)
+            loading=false
+            if not palette.Parent then return end
+            if ok and atlas then artReady()
+            else warn('Arod: ThemeBanners.png unavailable. Showing color swatches.') end
+        end)
     end
     local function card(name,group,index)
         local b=make(palette,'TextButton',name,UDim2.new(),UDim2.new(),colors.SURFACE2)
@@ -945,14 +979,10 @@ local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme
     local renderMenu
     local function show(name)
         current=name
-        if name~=categories[1] and not atlas then pcall(loadAtlas) end
+        if name~=categories[1] then ensureAtlas() end
         for group,items in grouped do
             for _,b in items do
                 b.Visible=group==name
-                if b.Visible and atlas and b:FindFirstChild('Banner') then
-                    b.Banner.ImageContent=Content.fromObject(atlas)
-                    b.Swatch.Visible,b.Banner.Visible=false,true
-                end
             end
         end
         renderMenu(); fit()
@@ -960,6 +990,7 @@ local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme
     renderMenu=optionMenu(category,'ThemeCategory',categories,choices,function() return current end,show)
     palette:GetPropertyChangedSignal('AbsoluteSize'):Connect(fit)
     show(current)
+    if ui.WebMedia then ensureAtlas() end
     local function paint(name,custom)
         if not custom and tiles[name] and active.Text~=name then
             local group=tiles[name]:GetAttribute('Category')
@@ -972,7 +1003,7 @@ local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme
             b.Caption.Size=UDim2.new(1,selected and -26 or -10,0,21)
         end
         local banner=tiles[name] and tiles[name]:FindFirstChild('Banner')
-        if banner and not atlas then pcall(loadAtlas) end
+        if banner then ensureAtlas() end
         return banner,atlas
     end
     local function index(items,openPage,reveal)
@@ -1076,7 +1107,12 @@ local function musicPlayer(frame,lib,prefs,status,transport)
             request:GetPropertyChangedSignal('IsReady'):Connect(function()
                 if player==request and not failed then update() end
             end)
-            request.Asset='rbxassetid://'..id
+            task.spawn(function()
+                local uri=lib.UI.ResolveMedia(id,'Audio')
+                if player~=request then return end
+                if not uri then release(); failed=true; activeId=id; update(); return end
+                request.Asset=uri
+            end)
             task.delay(12,function()
                 if player==request and not request.IsReady then
                     release(); failed=true; activeId=id; update()
@@ -1165,7 +1201,8 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
         local p=prefs()
         local radius=p.BackgroundBlur
         if canBlur then
-            blur.Strength=radius<9 and Enum.UIBlurStrength.Light or radius<17 and Enum.UIBlurStrength.Medium or Enum.UIBlurStrength.Heavy
+            local strength=blur.Strength.EnumType
+            blur.Strength=radius<9 and strength.Light or radius<17 and strength.Medium or strength.Heavy
             blur.Enabled=not pixels and radius>0 and wall.Visible
         end
         updateFocus()
@@ -1180,16 +1217,22 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
             if p.Background=='Ember' or p.Background=='Arod' then thumbnail(p.Background) end
         end)
     end
-    local function playGIF()
-        local w,h=gif.Value:match('^(%d+)x(%d+)$')
-        local size=Vector2.new(tonumber(w),tonumber(h))
-        local frames=gif:GetChildren()
-        table.sort(frames,function(a,b) return a.Name<b.Name end)
+    local function playGIF(clip)
+        local size,frames
+        if clip then
+            size,frames=Vector2.new(clip.width,clip.height),clip.frames
+        else
+            local w,h=gif.Value:match('^(%d+)x(%d+)$')
+            size=Vector2.new(tonumber(w),tonumber(h))
+            frames=gif:GetChildren()
+            table.sort(frames,function(a,b) return a.Name<b.Name end)
+        end
         local enc=game:GetService('EncodingService')
         local delays={}
-        for i,frame in frames do delays[i]=math.max(20,tonumber(frame.Value:match('^(%d+):')))/1000 end
+        for i,item in frames do delays[i]=math.max(20,clip and item.ms or tonumber(item.Value:match('^(%d+):')))/1000 end
         local index,remaining=1,delays[1]
         local function draw()
+            if clip then source:WritePixelsBuffer(Vector2.zero,size,frames[index].pixels); return end
             local encoded=frames[index].Value:match('^%d+:(.+)$')
             local data=enc:Base64Decode(buffer.fromstring(encoded))
             local rgba=enc:DecompressBuffer(data,Enum.CompressionAlgorithm.Zstd)
@@ -1198,7 +1241,8 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
         source=assert(Assets:CreateEditableImage({Size=size}))
         draw()
         image.ImageContent=Content.fromObject(source)
-        thumbnail('GIF')
+        if prefs().Background=='Image' then tiles.Image.Preview.ImageContent=Content.fromObject(source)
+        else thumbnail('GIF') end
         hint.Text='GIF · saturation applies to still images only.'
         if #frames<2 then return end
         playback=Run.Heartbeat:Connect(function(dt)
@@ -1229,7 +1273,7 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
         if kind=='Theme' then
             local preview=tiles.Theme.Preview
             local atlas=preview.ImageContent.Object
-            if not atlas then wall.Visible=false; return end
+            if not atlas then wall.Visible=false; current=nil; return end
             local ok=pcall(function()
                 local size=preview.ImageRectSize
                 pixels=atlas:ReadPixelsBuffer(preview.ImageRectOffset,size)
@@ -1243,39 +1287,67 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
             end
             return
         end
-        if kind=='GIF' then
-            if not pcall(playGIF) then
-                release()
-                hint.Text='GIF unavailable. Check image permissions and the bundled file.'
-            end
-            return
-        end
-        if kind=='Video' then
-            movie.Video='rbxassetid://'..id
-            hint.Text='Muted video · saturation is available for still images.'
-            task.delay(8,function()
-                if generation==token and not movie.IsLoaded then hint.Text='Video unavailable. Check the ID and permissions.' end
+        if kind=='GIF' or (kind=='Image' and id:match('^https://') and lib.UI.MediaId(id,'GIF')) then
+            hint.Text='Loading GIF…'
+            task.spawn(function()
+                local ok=pcall(function()
+                    if kind=='GIF' and gif then playGIF(); return end
+                    local url=kind=='GIF' and lib.UI.Artwork..'Lanterns-Wallpaper.gif' or id
+                    local bytes=assert(lib.UI.ResolveMedia(url,'GIF'))
+                    local start=os.clock()
+                    local clip=Gif.decode(bytes,function()
+                        if os.clock()-start>.006 then task.wait(); start=os.clock() end
+                        assert(generation==token,'Wallpaper changed')
+                    end,400)
+                    if generation==token then playGIF(clip) end
+                end)
+                if not ok and generation==token then
+                    release(); current=nil
+                    hint.Text='GIF unavailable. Check the file or link and try again.'
+                end
             end)
             return
         end
-        if kind=='Image' then
-            image.Image='rbxassetid://'..id
-            hint.Text='Loading image…'
+        if kind=='Video' then
+            hint.Text='Loading video…'
+            task.spawn(function()
+                local uri=lib.UI.ResolveMedia(id,'Video')
+                if generation~=token then return end
+                if not uri then current=nil; hint.Text='Video unavailable. Check the link.'; return end
+                movie.Video=uri
+                updateFocus()
+                hint.Text='Muted video · saturation is available for still images.'
+                task.delay(8,function()
+                    if generation==token and not movie.IsLoaded then current=nil; hint.Text='Video unavailable. Check the format or access.' end
+                end)
+            end)
+            return
         end
+        local linked=kind=='Image' or (kind=='Ember' and not script:FindFirstChild('Ember'))
+        if linked then hint.Text='Loading image…' end
         task.spawn(function()
             local raw,canvas
+            local uri
+            if linked then
+                uri=lib.UI.ResolveMedia(kind=='Ember' and lib.UI.Artwork..'Ember.png' or id,'Image')
+                if token~=generation then return end
+                if not uri then current=nil; hint.Text='Image unavailable. Check the link and try again.'; return end
+                image.Image=uri
+                tiles[kind].Preview.Image=uri
+            end
             local ok=pcall(function()
                 local size=Vector2.new(384,264)
-                if kind=='Image' then
-                    raw=Assets:CreateEditableImageAsync(Content.fromUri('rbxassetid://'..id))
+                if linked then
+                    raw=Assets:CreateEditableImageAsync(Content.fromUri(uri))
                     if token~=generation then return end
                     local ratio=math.min(1,384/math.max(raw.Size.X,raw.Size.Y))
                     size=Vector2.new(math.max(1,math.round(raw.Size.X*ratio)),math.max(1,math.round(raw.Size.Y*ratio)))
                 end
                 canvas=assert(Assets:CreateEditableImage({Size=size}))
-                if kind=='Ember' then
+                if kind=='Ember' and not linked then
                     local enc=game:GetService('EncodingService')
-                    local data=enc:Base64Decode(buffer.fromstring(script.Ember.Value))
+                    local packed=script:FindFirstChild('Ember') :: StringValue
+                    local data=enc:Base64Decode(buffer.fromstring(packed.Value))
                     pixels=enc:DecompressBuffer(data,Enum.CompressionAlgorithm.Zstd)
                 elseif kind=='Arod' then
                     for i=0,11 do
@@ -1298,9 +1370,9 @@ local function backdrop(frame,lib,prefs,hint,tiles,win)
             else
                 if canvas then canvas:Destroy() end
                 pixels=nil
-                hint.Text=kind=='Image' and 'View only. Saturation requires image edit permission.' or 'Enable Mesh / Image APIs to use this preset.'
-                if kind=='Image' then task.delay(5,function()
-                    if generation==token and not image.IsLoaded then hint.Text='Image unavailable. Check the ID and permissions.' end
+                hint.Text=linked and 'View only. Saturation requires image edit permission.' or 'Enable Mesh / Image APIs to use this preset.'
+                if linked then task.delay(5,function()
+                    if generation==token and not image.IsLoaded then current=nil; hint.Text='Image unavailable. Check the ID and permissions.' end
                 end) end
             end
             effects()
@@ -1467,8 +1539,8 @@ local function decorate(lib,frame,prefs)
         original[obj]=base
         local name=prefs().AppFont
         local bold=base==Enum.Font.GothamBold or base==Enum.Font.GothamBlack
-        if bold and (name=='BuilderSans' or name=='SourceSans' or name=='Arial') then name..='Bold' end
-        local target=name=='Gotham' and Font.fromEnum(base) or faces[name]
+        local useBold=bold and (name=='BuilderSans' or name=='SourceSans' or name=='Arial')
+        local target=name=='Gotham' and Font.fromEnum(base) or faces[useBold and name..'Bold' or name]
         if obj.FontFace~=target then obj.FontFace=target end
     end
     local function icon(obj)
@@ -1593,6 +1665,10 @@ end
 
 return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local ui=lib.UI
+    if ui.WebMedia and not table.find(choices.Background,'GIF') then
+        table.insert(choices.Background,'GIF')
+        defaults.Background='GIF'
+    end
     local colors=ui.Colors
     local page=tabs.Left.Parent.Parent
     local frame=page.Parent
@@ -1600,7 +1676,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local state=table.clone(defaults)
     local function prefs() return state end
     local visit,refreshNav,attach=navigation(lib,page,main,configs,tabs,prefs,navigate)
-    local ref={Visit=visit,Defaults=defaults}
+    local ref: {[string]: any}={Visit=visit,Defaults=defaults}
     local render={}
     local function onRender(key,paint)
         local previous=render[key]
@@ -2018,8 +2094,12 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local add=row(custom,'Kind',44)
     local imageTab=button(add,'Image','Image',offset(8,0),UDim2.new(.3,-6,1,0))
     local videoTab=button(add,'Video','Video',UDim2.new(.3,6,0,0),UDim2.new(.3,-6,1,0))
-    button(add,'UploadHelp','Upload help',UDim2.new(.6,6,0,0),UDim2.new(.4,-14,1,0),function()
-        lib:Notify({Title='Upload in Studio',Content='Import with Asset Manager, then paste the Roblox asset ID here.',Icon='import',Duration=8})
+    button(add,'UploadHelp',ui.WebMedia and 'URL help' or 'Upload help',UDim2.new(.6,6,0,0),UDim2.new(.4,-14,1,0),function()
+        if ui.WebMedia then
+            lib:Notify({Title='Direct HTTPS links',Content='Use a raw GitHub file, Discord attachment, Imgur, GIPHY or Tenor link. Choose Image for GIFs.',Icon='import',Duration=8})
+        else
+            lib:Notify({Title='Upload in Studio',Content='Import with Asset Manager, then paste the Roblox asset ID here.',Icon='import',Duration=8})
+        end
     end)
     local line=row(custom,'Source',44)
     local media=field(line,'Asset','Roblox ID or link',offset(8,0),UDim2.new(1,-106,1,0))
@@ -2033,8 +2113,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     videoTab.Activated:Connect(function() selectMedia('Video') end)
     selectMedia('Image')
     local function useMedia()
-        local id=ui.AssetId(media.Text)
-        if not id then notify('Use a Roblox asset','Paste an image or video ID or its Roblox link.','WARNING'); return end
+        local id=mediaSource(ui,mediaKind,media.Text)
+        if not id then notify('Invalid '..mediaKind:lower(),ui.WebMedia and 'Use a Roblox ID or a direct link from URL help.' or 'Paste an image or video ID or its Roblox link.','WARNING'); return end
         state[mediaKind]=id; custom.Visible=false; change('Background',mediaKind)
     end
     button(line,'Apply','Use URL',UDim2.new(1,-90,0,0),offset(82,44),useMedia)
@@ -2050,7 +2130,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     for _,kind in mediaTypes do
         local tile=button(track,kind,'',UDim2.new(),offset(49,49),function()
             if kind=='Add' then custom.Visible=not custom.Visible; selectMedia(mediaKind)
-            elseif kind=='GIF' and not gif then
+            elseif kind=='GIF' and not gif and not ui.WebMedia then
                 notify('Add a GIF','Run import_gif.py with a local GIF, then open the new place and select GIF.','WARNING')
             else custom.Visible=false; change('Background',kind) end
         end)
@@ -2075,6 +2155,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         Instance.new('UIScale',check).Scale=.65
         tiles[kind]=tile
     end
+    local lastImage
     render.Background=function()
         local x=6
         local hasArt=tiles.Theme.Preview.ImageContent.Object~=nil
@@ -2087,9 +2168,14 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             b.Checkmark.Visible=kind==selected
             b.UIStroke.Enabled=b.Checkmark.Visible
         end
-        tiles.Image.Preview.Image=state.Image~='' and 'rbxassetid://'..state.Image or ''
+        if lastImage~=state.Image then
+            lastImage=state.Image
+            local id=ui.MediaId(state.Image,'Image')
+            ui.IconImage(tiles.Image.Preview,id and (id:match('^%d+$') and 'rbxassetid://'..id or id) or '')
+        end
         track.CanvasSize=offset(x,0)
     end
+    if ui.WebMedia then ui.IconImage(tiles.Ember.Preview,ui.Artwork..'Ember.png') end
     applyBackdrop=backdrop(frame,lib,prefs,hint,tiles,win)
     slider(bg,'PanelOpacity','Panel opacity','Panels, tabs and buttons','sun','%')
     slider(bg,'GuiTransparency','GUI transparency','Window, artwork and tabs','sun','%')
@@ -2135,7 +2221,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         local choose=button(source,'Choose','+  Choose file',offset(104,6),UDim2.new(1,-112,0,44))
         choose.BackgroundTransparency=1
         choose.TextXAlignment=Enum.TextXAlignment.Left
-        local url=field(source,'URL','Roblox audio URL or ID',offset(104,6),UDim2.new(1,-170,0,44))
+        local url=field(source,'URL',ui.WebMedia and 'Audio URL or ID' or 'Roblox audio URL or ID',offset(104,6),UDim2.new(1,-170,0,44))
         local add=button(source,'Add','Add',UDim2.new(1,-62,0,6),offset(54,44))
         add:SetAttribute('PanelFill',true)
         local status=row(music,'Status',32,'TextLabel')
@@ -2172,7 +2258,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         end
         choose.Activated:Connect(function()
             if #state.MusicLibrary==0 then
-                status.Text='Choose URL to add your first Roblox audio ID.'
+                status.Text='Choose URL to add your first track.'
                 return
             end
             if list.Visible then list.Visible=false;return end
@@ -2188,8 +2274,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             list.Visible=true
         end)
         local function addTrack()
-            local id=ui.AssetId(url.Text)
-            if not id then status.Text='Enter a Roblox audio ID or asset link.';return end
+            local id=ui.MediaId(url.Text,'Audio')
+            if not id then status.Text=ui.WebMedia and 'Use an audio ID or a direct MP3, OGG or WAV link.' or 'Enter a Roblox audio ID or asset link.';return end
             for _,track in state.MusicLibrary do
                 if track.id==id then url.Text='';selectTrack(id);return end
             end
@@ -2197,7 +2283,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             local label=url.Text:match('/%d+/([%w_%-]+)')
             local name=label and label:gsub('[_%-]+',' '):sub(1,36) or 'Audio'
             local tracks=table.clone(state.MusicLibrary)
-            table.insert(tracks,{id=id,name=name..' '..id})
+            local filename=id:match('^https://[^?]*/([%w_%.%-]+)')
+            table.insert(tracks,{id=id,name=filename and filename:sub(1,60) or id:match('^%d+$') and name..' '..id or 'Linked audio'})
             state.MusicLibrary=tracks
             url.Text='';selectTrack(id)
         end
@@ -2277,12 +2364,12 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local function imageField(parent,key,label,description)
         local r=entry(parent,key,label,description,'photo',196)
         local c=control(r,196)
-        local id=field(c,'Asset','Roblox image ID',offset(0,0),offset(144,44))
+        local id=field(c,'Asset',ui.WebMedia and 'Image URL or ID' or 'Roblox image ID',offset(0,0),offset(144,44))
         local reset=button(c,'Reset','',offset(144,0),offset(44,44),function() change(key,'') end)
         reset.BackgroundTransparency=1; ui.Icon(reset,'reset',13,colors.TEXT_DIM)
         id.FocusLost:Connect(function()
             local value=id.Text:match('^%s*(.-)%s*$')
-            local nextId=value=='' and '' or ui.AssetId(value)
+            local nextId=value=='' and '' or ui.MediaId(value,'Image')
             if not nextId then
                 id.Text=state[key]
                 notify('Invalid image','Use a Roblox image ID or link.','WARNING')
@@ -2303,7 +2390,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         target('INPUT',c)
         round(c,10)
         local edge=outline(c,colors.BORDER)
-        local input=field(c,'Asset','Roblox ID or .gif link',offset(12,2),UDim2.new(1,-95,0,44))
+        local input=field(c,'Asset',ui.WebMedia and 'Image or GIF URL, or ID' or 'Roblox ID or .gif link',offset(12,2),UDim2.new(1,-95,0,44))
         input.BackgroundTransparency,input.TextXAlignment=1,Enum.TextXAlignment.Left
         input.UIStroke.Enabled=false
         input.TextSize=14
@@ -2326,10 +2413,10 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         input.FocusLost:Connect(function()
             edge.Thickness=1
             local raw=input.Text:match('^%s*(.-)%s*$')
-            local value=raw=='' and '' or ui.AssetId(raw) or Gif.source(raw)
+            local value=raw=='' and '' or mediaSource(ui,'ReopenImage',raw)
             if not value then
                 input.Text=state.ReopenImage
-                feedback('Invalid ID or GIF link',true)
+                feedback('Invalid ID or image link',true)
                 return
             end
             edge.Color=colors.BORDER
@@ -2405,7 +2492,16 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             if not pointer then pointer=api.new() end
             pointer.Size,pointer.Transparency=state.CursorSize,1-state.CursorOpacity/100
             pointer.Centered,pointer.Blurry=state.CursorCentered,state.CursorBlurry
-            pointer.Image=custom and 'rbxassetid://'..state.CursorImage or ''
+            if pointer.Image~=state.CursorImage then
+                pointer.Image=state.CursorImage
+                if pointer.Image:match('^https://') then
+                    local link=pointer.Image
+                    task.defer(function()
+                        local uri=ui.ResolveMedia(link,'Image')
+                        if not uri and pointer and pointer.Image==link then notify('Cursor unavailable','Check the image URL.','WARNING') end
+                    end)
+                end
+            end
             pointer.Color=state.CursorColor=='' and white or Color3.fromHex(state.CursorColor:sub(2))
             if not key or key=='CustomCursor' or key=='CursorEffect' or key=='CursorImage' then
                 if pointer.Effects[1] then pointer.Effects[1]:Destroy() end
@@ -2663,7 +2759,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     end
     page:GetPropertyChangedSignal('AbsoluteWindowSize'):Connect(fitEditor)
     fitEditor()
-    button(actions,'SelectAll','Select all',UDim2.new(),UDim2.new(1/3,-4,1,0),function()
+    button(actions,'SelectAll',ui.CanCopy and 'Copy JSON' or 'Select all',UDim2.new(),UDim2.new(1/3,-4,1,0),function()
+        if ui.Copy(code.Text) then notify('Copied','Theme JSON copied to the clipboard.'); return end
         code:CaptureFocus(); code.CursorPosition=#code.Text+1; code.SelectionStart=1
     end)
     local transfer=button(actions,'Apply','Apply theme',UDim2.new(2/3,2,0,0),UDim2.new(1/3,-2,1,0))
@@ -2726,7 +2823,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             ref:SelectTheme(name)
         end,
         function() editTheme() end,
-        function() refreshFolder(); folderList.Visible=true; reveal(manager) end)
+        function() refreshFolder(); folderList.Visible=true; reveal(manager) end,
+        function() ref:ThemeChanged() end)
     folder.Activated:Connect(function() refreshFolder(); folderList.Visible=not folderList.Visible end)
     local function applyEditor()
         if #code.Text>4096 then notify('Theme too large','Trim the JSON to 4096 bytes.','WARNING'); return false end
@@ -2858,10 +2956,17 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             table.insert(indexed,{name=tab[2],path='Page',more='page',jump=function() openPage(tab[1]) end})
         end
         indexGallery(indexed,openPage,reveal)
-        for _,key in {'AccountAge','Subscription','VerifiedBadge'} do
-            local pill=page.AccountDetails[key..'Pill']
+        for _,key in {'AccountAge','Subscription','VerifiedBadge','Joined','Executor','Version'} do
+            local pill=page.AccountDetails:FindFirstChild(key..'Pill')
+            if not pill then continue end
             table.insert(indexed,{name=pill[key..'Label'].Text,path='User Info',more='profile account details',jump=function()
                 openPage('User'); reveal(pill,page,true)
+            end})
+        end
+        local hardware=page:FindFirstChild('HardwareID')
+        if hardware then
+            table.insert(indexed,{name='HWID',path='User Info',more='hardware ID',jump=function()
+                openPage('User'); reveal(hardware,page,true)
             end})
         end
         for _,item in ui.SearchItems() do

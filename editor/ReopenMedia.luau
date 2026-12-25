@@ -1,12 +1,20 @@
 local Run=game:GetService('RunService')
 local Gui=game:GetService('GuiService')
 local Storage=game:GetService('ReplicatedStorage')
+local Assets=game:GetService('AssetService')
+local Encoding=game:GetService('EncodingService')
 local Gif=require(Storage:WaitForChild('ReopenGif'))
 
-local function load(value,checkpoint)
+local function load(ui,value,checkpoint)
     local data
-    if value==Gif.bundled then
-        data=game:GetService('EncodingService'):Base64Decode(buffer.fromstring(script.Parent.Lanterns.Value))
+    if ui.WebMedia then
+        local url=value==Gif.bundled and ui.Artwork..Gif.bundled or value
+        local bytes=ui.ResolveMedia(url,'GIF')
+        if not bytes then return nil,'GIF unavailable' end
+        return Gif.decode(bytes,checkpoint)
+    elseif value==Gif.bundled then
+        local packed=assert(script.Parent):FindFirstChild('Lanterns') :: StringValue
+        data=Encoding:Base64Decode(buffer.fromstring(packed.Value))
     else
         local fetch=Run:IsStudio() and Storage:FindFirstChild('ArodGifFetch')
         if not fetch then return nil,'GIF links need Studio' end
@@ -66,16 +74,18 @@ return function(lib,page,root,preview,launcher,showPreview,status)
         release()
         current=value
         local token=generation
-        if not Gif.source(value) then
+        if not Gif.source(value) and not (value:match('^https://') and lib.UI.MediaId(value,'GIF')) then
             status(value=='' and 'Title icon' or 'Loading image…')
-            lib.UI.IconImage(preview,value~='' and 'rbxassetid://'..value or '',function(loaded)
+            showPreview(false)
+            lib.UI.IconImage(preview,value:match('^%d+$') and 'rbxassetid://'..value or value,function(loaded)
                 if generation~=token then return end
+                if not loaded and value~='' then current=nil end
                 showPreview(loaded)
                 status(value=='' and 'Title icon' or loaded and 'Image ready' or 'Image unavailable',value~='' and not loaded)
             end)
             return
         end
-        preview.Image=''
+        lib.UI.IconImage(preview,'')
         showPreview(false)
         status('Loading GIF…')
         task.defer(function()
@@ -84,7 +94,7 @@ return function(lib,page,root,preview,launcher,showPreview,status)
                 if os.clock()-start>.006 then task.wait(); start=os.clock() end
                 assert(token==generation,'Image changed')
             end
-            local ok,decoded,message=pcall(load,value,checkpoint)
+            local ok,decoded,message=pcall(load,lib.UI,value,checkpoint)
             if generation~=token then return end
             if not ok or not decoded then
                 current=nil
@@ -92,7 +102,7 @@ return function(lib,page,root,preview,launcher,showPreview,status)
                 return
             end
             local made,image=pcall(function()
-                return game:GetService('AssetService'):CreateEditableImage({Size=Vector2.new(decoded.width,decoded.height)})
+                return Assets:CreateEditableImage({Size=Vector2.new(decoded.width,decoded.height)})
             end)
             if not made or not image then current=nil; status('No image memory',true); return end
             canvas,clip=image,decoded
