@@ -55,7 +55,8 @@ return function(lib, marker)
         end
     end
     assert(count==19 and site==10 and palette:FindFirstChild('Voxlis'),'Incomplete gallery')
-    local png='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png'
+    local png='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Ember.png'
+    assert(ui.Artwork..'Ember.png'==png,'Wrong public artwork path')
     assert(ui.MediaId and ui.MediaId(' '..png..' ','Image')==png,'Public image URL rejected')
     assert(ui.MediaId('https://create.roblox.com/store/asset/123/Test','Image')=='123')
     assert(ui.ResolveMedia('123','Image')=='rbxassetid://123')

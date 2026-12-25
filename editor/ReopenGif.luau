@@ -11,10 +11,15 @@ function Gif.isLink(url)
     return host=='i.imgur.com' or host:match('^media%d*%.giphy%.com$')~=nil or host:match('^media%d*%.tenor%.com$')~=nil
 end
 
--- Use the bundled launcher for either public lantern link, including offline.
+-- Current and legacy lantern links both work offline.
 local assets='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/'
+local bundledLinks={}
+for _,base in {assets,assets..'images/'} do
+    bundledLinks[base..Gif.bundled]=true
+    bundledLinks[base..'Lanterns-Wallpaper.gif']=true
+end
 function Gif.source(value)
-    if value==Gif.bundled or value==assets..Gif.bundled or value==assets..'Lanterns-Wallpaper.gif' then return Gif.bundled end
+    if value==Gif.bundled or bundledLinks[value] then return Gif.bundled end
     if not Gif.isLink(value) then return nil end
     return value
 end

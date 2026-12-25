@@ -6,14 +6,14 @@
   },
   "images": {
     "Ember.png": {
-      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Ember.png",
+      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Ember.png",
       "sha256": "6e5cbdeb4f4c311fa2df4f2818a2349ee2021d179d2092105208ac51fc157fe8",
       "bytes": 153671,
       "width": 384,
       "height": 264
     },
     "Lanterns-Wallpaper.gif": {
-      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns-Wallpaper.gif",
+      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Lanterns-Wallpaper.gif",
       "sha256": "2aeae91a66c01c7927820be15490a0e10ff51964c6a62b630ef0507af194242f",
       "bytes": 2158517,
       "width": 400,
@@ -22,7 +22,7 @@
       "duration_ms": 3340
     },
     "Lanterns.gif": {
-      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns.gif",
+      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Lanterns.gif",
       "sha256": "5609c4118a0df94b3b0f17023ebc1383bead476591d820ee03e740b0770447ec",
       "bytes": 348903,
       "width": 96,
@@ -31,7 +31,7 @@
       "duration_ms": 3340
     },
     "ThemeBanners.png": {
-      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/ThemeBanners.png",
+      "url": "https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/ThemeBanners.png",
       "sha256": "32da66206a37ea0b1d2358ca42d39888985c2b7b653c7a71c2d4931ce4180931",
       "bytes": 244431,
       "width": 720,

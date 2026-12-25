@@ -16,6 +16,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class EditorTest(unittest.TestCase):
+    def test_image_manifest(self):
+        assets = ROOT / 'assets'
+        images = json.loads((assets / 'manifest.json').read_text('utf8'))['images']
+        self.assertEqual(set(images), {'Ember.png', 'ThemeBanners.png', 'Lanterns.gif', 'Lanterns-Wallpaper.gif'})
+        for filename, spec in images.items():
+            with self.subTest(filename=filename):
+                path = assets / 'images' / filename
+                self.assertTrue(path.is_file(), path)
+                data = path.read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), spec['sha256'])
+                self.assertTrue(spec['url'].endswith('/assets/images/' + filename), spec['url'])
+                self.assertEqual(data, (assets / filename).read_bytes())
+
     def test_real_distribution(self):
         script = ROOT / 'ArodReal.luau'
         self.assertTrue(script.is_file(), 'Missing single-file Real editor')
@@ -30,7 +43,14 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(len(items), len(root.findall('.//Item')))
         sources = [s.text for s in root.findall('.//ProtectedString[@name="Source"]')]
         expected = [ROOT / 'Arod.luau', *ROOT.glob('editor/*.luau'), ROOT / 'tests/StudioTests.luau']
-        self.assertEqual(set(sources), {p.read_text('utf8') for p in expected})
+        expected_sources = {p.read_text('utf8') for p in expected}
+        for name in ('Appearance', 'ReopenMedia'):
+            path = ROOT / 'assets/settings' / (name + '.luau')
+            self.assertTrue(path.is_file(), path)
+            source = path.read_text('utf8')
+            self.assertEqual(items[name].findtext('Properties/ProtectedString[@name="Source"]'), source)
+            expected_sources.add(source)
+        self.assertEqual(set(sources), expected_sources)
         self.assertEqual(items['ModernDemo'].get('class'), 'LocalScript')
         self.assertEqual(items['HttpService'].findtext('Properties/bool[@name="HttpEnabled"]'), 'false')
 
@@ -40,11 +60,7 @@ class EditorTest(unittest.TestCase):
         def pixels(encoded):
             return zstd.decompress(base64.b64decode(encoded, validate=True))
 
-        assets = ROOT / 'assets'
-        for filename, spec in json.loads((assets / 'manifest.json').read_text())['images'].items():
-            data = (assets / filename).read_bytes()
-            self.assertEqual(hashlib.sha256(data).hexdigest(), spec['sha256'])
-            self.assertTrue(spec['url'].endswith('/assets/' + filename))
+        assets = ROOT / 'assets/images'
         for key in ('ThemeBanners', 'Ember'):
             with Image.open(assets / (key + '.png')) as image:
                 self.assertEqual(pixels(value(items[key])), image.convert('RGBA').tobytes())

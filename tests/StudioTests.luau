@@ -198,7 +198,12 @@ return function(lib, gui, userPage)
 		test(image.Control.Asset.TextXAlignment==Enum.TextXAlignment.Left and image.Control.Asset.AbsoluteSize.Y>=44 and image.Control.Asset.AbsoluteSize.X>=150,'reopen field leaves room for links')
 		test(controlsJSON.preferences.ReopenImage==nil,'launcher GIF belongs to the theme')
 		local gif=require(game.ReplicatedStorage.ReopenGif)
-		test(gif.source('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/Lanterns.gif')==gif.bundled,'public launcher link uses the bundled GIF')
+		local assets='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/'
+		for _,file in {'Lanterns.gif','Lanterns-Wallpaper.gif'} do
+			test(gif.source(assets..'images/'..file)==gif.bundled,'public link uses the bundled GIF: '..file)
+			test(gif.source(assets..file)==gif.bundled,'legacy link uses the bundled GIF: '..file)
+		end
+		test(not gif.source(assets..'images/Other.gif'),'unrelated GitHub links are not bundled')
 		test(gif.isLink('https://cdn.discordapp.com/attachments/1/2/name.gif?ex=abcd&hm=123') and not gif.isLink('https://unknown.example/a.gif'),'signed GIF links use approved hosts')
 		local raw=game.EncodingService:Base64Decode(buffer.fromstring('R0lGODlhAgACAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAgACAAAIBgABCAQQEAAh+QQBFAABACwAAAAAAgACAIEAAP8AAAAAAAAAAAAIBgABCAQQEAA7'))
 		local clip=gif.decode(buffer.tostring(raw))

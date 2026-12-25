@@ -12,7 +12,7 @@ from xml.etree import ElementTree as ET
 from PIL import Image, ImageSequence
 
 ROOT = Path(__file__).resolve().parent
-BASE = 'https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/'
+BASE = 'https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/'
 
 
 def asset(name, spec, download):
@@ -23,7 +23,7 @@ def asset(name, spec, download):
         with urllib.request.urlopen(url, timeout=30) as response:
             data = response.read(spec['bytes'] + 1)
     else:
-        data = (ROOT / 'assets' / name).read_bytes()
+        data = (ROOT / 'assets/images' / name).read_bytes()
     if len(data) != spec['bytes'] or hashlib.sha256(data).hexdigest() != spec['sha256']:
         raise ValueError(f'Artwork failed verification: {name}')
     return data
@@ -74,8 +74,8 @@ def build(download):
     demo = item(gui, 'LocalScript', 'ModernDemo', source='editor/ModernDemo.client.luau')
     item(demo, 'ModuleScript', 'Arod', ref='EditorArod', source='Arod.luau')
     item(demo, 'ModuleScript', 'KeyPrompt', source='editor/KeyPrompt.luau')
-    appearance = item(demo, 'ModuleScript', 'Appearance', source='editor/Appearance.luau')
-    item(appearance, 'ModuleScript', 'ReopenMedia', source='editor/ReopenMedia.luau')
+    appearance = item(demo, 'ModuleScript', 'Appearance', source='assets/settings/Appearance.luau')
+    item(appearance, 'ModuleScript', 'ReopenMedia', source='assets/settings/ReopenMedia.luau')
     for name in ('Ember', 'ThemeBanners'):
         with Image.open(io.BytesIO(images[name + '.png'])) as image:
             item(appearance, 'StringValue', name, value=pack(image))
