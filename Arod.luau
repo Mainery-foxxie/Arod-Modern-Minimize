@@ -5,12 +5,19 @@ local function makefolder(n) folders[n]=true end
 local function readfile(n) return assert(files[n]) end
 local function writefile(n,s) files[n]=s end
 local function delfile(n) files[n]=nil end
-local function listfiles(folder) local list={} for n in pairs(files) do if n:sub(1,#folder+1)==folder..'/' then table.insert(list,n) end end return list end
+local function listfiles(folder)
+	local list={}
+	for n in pairs(files) do
+		if n:sub(1,#folder+1)==folder..'/' then table.insert(list,n) end
+	end
+	return list
+end
 local TweenService: TweenService = game:GetService("TweenService")
 local UIS: UserInputService      = game:GetService("UserInputService")
 local Players: Players           = game:GetService("Players")
 local RunService: RunService     = game:GetService("RunService")
-local TextService: TextService   = game:GetService("TextService")
+local TextService = game:GetService("TextService") :: TextService
+local ContentProvider = game:GetService("ContentProvider") :: ContentProvider
 local player: Player             = Players.LocalPlayer
 
 local Lib = {}
@@ -437,7 +444,7 @@ local function _rainbowStop()
 end
 
 local function _rainbowStep(dt: number)
-	if _gui.Parent == nil then _rainbowStop() return end   -- the UI is gone (the script ran again): stop by itself
+	if _gui.Parent == nil then _rainbowStop(); return end
 	if not moving() then return end
 	_rainbowSince += dt
 	if _rainbowSince < math.clamp(_rainbowSeconds * 2.5 / 360, 1 / 30, 0.2) then return end
@@ -661,6 +668,7 @@ local function _newListModel(handlers)
 		for i, v in ipairs(m.items) do
 			if v == name then return i end
 		end
+		return nil
 	end
 
 	local function sortItems()
@@ -812,6 +820,7 @@ local function _fitText(text, width, steps, measure)
 			return step.size, math.min(h, most), h > most + 0.5, step.lines
 		end
 	end
+	error('Text fitting needs at least one size')
 end
 
 -- the height of a row that holds a text that high: never less than minH, with pad around the text
@@ -1893,7 +1902,7 @@ do
 		self.Frame:Destroy()
 	end
 	local mt={
-		__index=function(self,key) if key=='Active' then return self._active end return methods[key] end,
+		__index=function(self,key) return if key=='Active' then self._active else methods[key] end,
 		__newindex=function(self,key,value) if key=='Active' then api:SetActive(self,value) else rawset(self,key,value) end end,
 	}
 	function api.new(effects)
@@ -1931,7 +1940,7 @@ end
 
 local function customName(name)
 	if name == "random" then return customIcons[iconRandom:NextInteger(1,#customIcons)] end
-	if table.find(customIcons,name) then return name end
+	return if table.find(customIcons,name) then name else nil
 end
 
 -- These strokes stay visible when Roblox cannot serve image assets.
@@ -2013,10 +2022,7 @@ modernIcon = function(parent, name, x, color)
 		curve({{2,12},{2,16},{16,16},{16,12}});line(9,7,1.7,11)
 		if kind=='import' then curve({{5,8},{9,12},{13,8}}) else curve({{5,6},{9,2},{13,6}}) end
 	elseif kind=='reset' then
-		-- Keep reset strokes in the scrolling frame's clip, even as rows are hidden.
-		local arc=Instance.new('UIGradient',ring(9,9,12).UIStroke)
-		arc.Type,arc.Rotation=Enum.GradientType.Conical,195
-		arc.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.8,0),NumberSequenceKeypoint.new(.81,1),NumberSequenceKeypoint.new(1,1)})
+		curve({{2.5,7,0,0,1,-3},{9,2.5,-3.5,0,3.6,0},{15.5,9,0,-3.6,0,3.6},{9,15.5,3.6,0,-2.6,0},{3,12,1,2}})
 		line(2,5,1.6,6); line(4.5,7.25,6,1.6)
 	elseif kind=='navbar' then
 		local box=line(9,9,14,12,0,3)
@@ -2124,7 +2130,8 @@ local function arrangeNotices()
 		local notice = notices[i]
 		local height = notice.Size.Y.Offset
 		if i<#notices and (#notices-i>=3 or bottom+height+12>_gui.AbsoluteSize.Y) then
-			table.remove(notices,i):Destroy()
+			table.remove(notices,i)
+			notice:Destroy()
 		else
 			local target = UDim2.new(1,-12,1,-bottom)
 			if not notice.Parent or not moving() then
@@ -2259,7 +2266,7 @@ local function iconImage(image,uri,display)
     task.spawn(function()
         local loaded=false
         local ok=pcall(function()
-            game:GetService('ContentProvider'):PreloadAsync({uri},function(_,status)
+            ContentProvider:PreloadAsync({uri},function(_,status)
                 loaded=status==Enum.AssetFetchStatus.Success
             end)
         end)
@@ -2274,32 +2281,30 @@ function Lib:SetReopenIcon(button: TextButton | ImageButton, value: string?)
     local name = (value or ""):lower():match("^%s*(.-)%s*$")
     local id = assetId(name)
     local named = table.find(customIcons,name) or name=='house' or name=='random'
-    local imageOnly = button:IsA('ImageButton')
-    if imageOnly then
-        if not named then name='orbit' end
-    else
-        button.TextTransparency = 0
-    end
-    if id and not imageOnly then
+    local caption = if button:IsA('TextButton') then button else nil
+    if caption then caption.TextTransparency = 0
+    elseif not named then name='orbit' end
+    if id and caption then
         local image = Instance.new("ImageLabel")
         image.Name, image.BackgroundTransparency = "ReopenIcon", 1
         image.Size, image.Position = UDim2.new(1,-12,1,-12), UDim2.fromOffset(6,6)
         image.ScaleType = Enum.ScaleType.Fit
         image.Parent = button
         iconImage(image,'rbxassetid://'..id,function(loaded)
-            button.TextTransparency = loaded and 1 or 0
+            caption.TextTransparency = loaded and 1 or 0
         end)
-    elseif named or imageOnly then
+    elseif named or not caption then
         local symbol = modernIcon(button,name,0,T.ACCENT)
         symbol.Name = "ReopenIcon"
         symbol.AnchorPoint, symbol.Position = Vector2.new(0.5,0.5), UDim2.fromScale(0.5,0.5)
         Instance.new("UIScale",symbol).Scale = 1.65
-        if imageOnly then
+        if caption then caption.TextTransparency = 1
+        else
             symbol:SetAttribute('KeepColor',true)
             iconImage(button,id and 'rbxassetid://'..id or '',function(loaded)
                 if symbol.Parent then symbol.Visible=not loaded end
             end)
-        else button.TextTransparency = 1 end
+        end
     end
 end
 
@@ -2645,8 +2650,10 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 			titleGraphic = modernIcon(titleBar,custom or name,modern and 16 or 8,T.ACCENT)
 			if reusable and name=='orbit' then titleGraphic:SetAttribute('KeepColor',true) end
 			titleTextX = modern and 44 or 30
-		elseif _icon(name) then
-			titleGraphic = _makeIcon(titleBar,_icon(name),16,T.ACCENT)
+		else
+			local iconId = _icon(name)
+			if not iconId then return end
+			titleGraphic = _makeIcon(titleBar,iconId,16,T.ACCENT)
 			titleGraphic.Position = UDim2.new(0,8,0.5,-8)
 			titleGraphic.ZIndex = 12
 			titleTextX = 30
@@ -3981,9 +3988,8 @@ function Lib:CreateWindow(title: string, styleOrIcon: string?, iconOrOptions: an
 		clear.ZIndex                 = box.ZIndex + 2
 		clear.Parent                 = box
 		local clearIconId = _icon("x")
-		local clearImg: ImageLabel? = nil
-		if clearIconId then
-			clearImg = _makeIcon(clear, clearIconId, 10, T.TEXT_DIM)
+		local clearImg = if clearIconId then _makeIcon(clear, clearIconId, 10, T.TEXT_DIM) else nil
+		if clearImg then
 			clearImg.AnchorPoint = Vector2.new(0.5, 0.5)
 			clearImg.Position    = UDim2.new(0.5, 0, 0.5, 0)
 			clearImg.ZIndex      = clear.ZIndex + 1
@@ -5394,7 +5400,7 @@ function Lib:CreateConfig(folderName: string, fileName: string)
 		nameRow = target:InputRow("Name your config", "Create config", function(text: string)
 			if store.exists(text) then say("Name already used. Select it to save.","error"); return end
 			local ok, res = Config:SaveAs(text)
-			if not ok then say(res or "Couldn't save", "error") return end
+			if not ok then say(res or "Couldn't save", "error"); return end
 			nameRow:Clear()
 			list:SetItems(Config:List())
 			list:Set(res)
@@ -5412,12 +5418,12 @@ function Lib:CreateConfig(folderName: string, fileName: string)
 
 		target:ButtonRow("Load selected", function()
 			local name = list:Get()
-			if not name then say("Pick a config first", "error") return end
+			if not name then say("Pick a config first", "error"); return end
 			local ok, err = Config:LoadFrom(name)
 			if ok then say("Loaded " .. name, "ok") else say(err or "Couldn't load", "error") end
 		end, "Save to selected", function()
 			local name = list:Get()
-			if not name then say("Pick a config first", "error") return end
+			if not name then say("Pick a config first", "error"); return end
 			local ok, err = Config:SaveAs(name)
 			if ok then say("Saved " .. name, "ok") else say(err or "Couldn't save", "error") end
 		end)
@@ -5436,7 +5442,7 @@ function Lib:CreateConfig(folderName: string, fileName: string)
 				say(err or "Couldn't change it", "error")
 				return
 			end
-			if not on then say("Auto load off", "ok") return end
+			if not on then say("Auto load off", "ok"); return end
 			local current = Config:Current()
 			say(current and ("Auto load on: " .. current) or "Auto load on. Load or save a config to pick it", "ok")
 		end, useIcons and "zap" or nil)

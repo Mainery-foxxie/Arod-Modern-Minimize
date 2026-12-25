@@ -25,16 +25,16 @@ Music starts at 50% volume. **Only When Focused** pauses playback when Roblox lo
 2. Copy either example into a LocalScript in `StarterPlayerScripts` and press Play.
 
 ```luau
-local Arod = require(game:GetService('ReplicatedStorage'):WaitForChild('Arod'))
-local window = Arod:CreateWindow('Arod', 'Modern', 'orbit') -- or 'Minimize'
+local Library = require(game:GetService('ReplicatedStorage'):WaitForChild('Arod') :: ModuleScript)
+local window = Library:CreateWindow('Arod', 'Modern', 'orbit') -- or 'Minimize'
 window:Label('Hello from Arod')
 window:Button('Notify', function()
-    Arod:Notify({Title='Arod', Content='Ready', Icon='check'})
+    Library:Notify({Title='Arod', Content='Ready', Icon='check'})
 end)
-Arod:Start()
+Library:Start()
 ```
 
-Create your windows before `Start()`. The module uses its containing ScreenGui or creates `ArodUI` in the local player's PlayerGui. `Arod.Gui` gives you that ScreenGui. Profile storage lasts for the current session; export JSON to keep a copy. The raw source link is a download for a client ModuleScript. To freeze a version, replace `main` in raw links with a commit SHA.
+The editor download already includes `ReplicatedStorage.Arod`. Create your windows before `Start()`. The module uses its containing ScreenGui or creates `ArodUI` in the local player's PlayerGui. `Library.Gui` gives you that ScreenGui. Profile storage lasts for the current session; export JSON to keep a copy. The raw source link is a download for a client ModuleScript. To freeze a version, replace `main` in raw links with a commit SHA.
 
 ## Artwork
 
