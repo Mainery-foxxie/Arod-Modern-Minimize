@@ -60,6 +60,14 @@ local function currentGame(userId)
     return ok and "No game shared" or "Unavailable"
 end
 
+-- Rows in ProfilePeaks.png, in local clock order starting at sunrise.
+local function profileScene(hour)
+    if hour >= 5 and hour < 12 then return 'Good morning', 0 end
+    if hour >= 12 and hour < 17 then return 'Good afternoon', 1 end
+    if hour >= 17 and hour < 21 then return 'Good evening', 2 end
+    return 'Good night', 3
+end
+
 local function addProfile(configs, page)
     local footer = configs.Footer
     local colors = Library:ThemeColors()
@@ -153,19 +161,20 @@ local function addProfile(configs, page)
     end
     local banner = Instance.new('ImageLabel',info)
     banner.Name, banner.Size, banner.ScaleType = 'MidnightPeaks', UDim2.new(1,0,0,83), Enum.ScaleType.Crop
+    banner.ImageRectSize = Vector2.new(816,166)
     banner.BackgroundColor3, banner.BorderSizePixel, banner.ImageColor3 = colors.ACCENT_DIM, 0, bannerTint(colors.ACCENT)
     Instance.new('UICorner',banner).CornerRadius = UDim.new(0,13)
     if Library.UI.WebMedia then
-        Library.UI.IconImage(banner,Library.UI.Artwork..'MidnightPeaks.png')
+        Library.UI.IconImage(banner,Library.UI.Artwork..'ProfilePeaks.png')
     else
         -- Leave the theme color behind the avatar if Studio runs out of image memory.
         local canvas
         local ok = pcall(function()
             local enc = serviceRef(game:GetService('EncodingService'))
             local assets = serviceRef(game:GetService('AssetService'))
-            local packed = enc:Base64Decode(buffer.fromstring(script.Appearance.MidnightPeaks.Value))
+            local packed = enc:Base64Decode(buffer.fromstring(script.Appearance.ProfilePeaks.Value))
             local pixels = enc:DecompressBuffer(packed,Enum.CompressionAlgorithm.Zstd)
-            canvas = assert(assets:CreateEditableImage({Size=Vector2.new(816,166)}))
+            canvas = assert(assets:CreateEditableImage({Size=Vector2.new(816,664)}))
             canvas:WritePixelsBuffer(Vector2.zero,canvas.Size,pixels)
             banner.ImageContent = Content.fromObject(canvas)
         end)
@@ -182,13 +191,16 @@ local function addProfile(configs, page)
     shape(presence,'Dot',10,9,6,6,mint,3)
     label(presence,'Caption','Online',24,3,13,true).TextColor3=mint
 
-    local display = label(info,'DisplayName',name,4,96,22,true)
+    local greeting = label(info,'Greeting','',0,96,13,false)
+    greeting.Size, greeting.TextXAlignment = UDim2.new(1,0,0,18), Enum.TextXAlignment.Center
+    greeting.TextColor3 = colors.TEXT_DIM
+    local display = label(info,'DisplayName',name,4,114,22,true)
     display.Size, display.TextXAlignment = UDim2.new(1,-8,0,26), Enum.TextXAlignment.Center
     display.TextScaled = true
     local limit = Instance.new('UITextSizeConstraint',display)
     limit.MinTextSize, limit.MaxTextSize = 12, 22
-    local username = label(info,'Username','@'..player.Name,0,121,14,false)
-    local userId = label(info,'UserId','User ID: '..player.UserId,0,121,14,false)
+    local username = label(info,'Username','@'..player.Name,0,140,14,false)
+    local userId = label(info,'UserId','User ID: '..player.UserId,0,140,14,false)
     username.TextColor3, userId.TextColor3 = colors.TEXT, colors.TEXT_DIM
     username.TextXAlignment, userId.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
     local dot = shape(info,'Separator',0,0,3,3,colors.TEXT_DIM,2)
@@ -197,11 +209,11 @@ local function addProfile(configs, page)
     local value = Instance.new("TextBox", info)
     value.Name, value.Text, value.Visible = "CopyValue", "", false
     value.ClearTextOnFocus, value.TextEditable = false, false
-    value.Position, value.Size = UDim2.fromOffset(8,96), UDim2.new(1,-16,0,28)
+    value.Position, value.Size = UDim2.fromOffset(8,114), UDim2.new(1,-16,0,28)
     value.BackgroundColor3, value.TextColor3 = colors.BG, colors.TEXT
     value.Font, value.TextSize = Enum.Font.GothamMedium, 14
     Instance.new("UICorner",value).CornerRadius = UDim.new(0,6)
-    local hint = label(info, 'CopyHint', '', 1, 126, 12, false)
+    local hint = label(info, 'CopyHint', '', 1, 144, 12, false)
     hint.Visible, hint.TextXAlignment = false, Enum.TextXAlignment.Center
     local function fitName()
         local width=info.AbsoluteSize.X
@@ -210,14 +222,14 @@ local function addProfile(configs, page)
         local x=math.floor((width-u-id-24)/2)
         username.Size=UDim2.new(1,0,0,19)
         userId.Size=username.Size
-        username.Position=UDim2.new(0,inline and x or 0,0,121)
-        userId.Position=UDim2.new(0,inline and x+u+24 or 0,0,inline and 121 or 141)
+        username.Position=UDim2.new(0,inline and x or 0,0,140)
+        userId.Position=UDim2.new(0,inline and x+u+24 or 0,0,inline and 140 or 160)
         if inline then
             username.Size,userId.Size=UDim2.fromOffset(u,19),UDim2.fromOffset(id,19)
-            dot.Position=UDim2.fromOffset(x+u+10,129)
+            dot.Position=UDim2.fromOffset(x+u+10,148)
         end
         dot.Visible=inline and not value.Visible
-        info.Size=UDim2.new(1,0,0,inline and 144 or 164)
+        info.Size=UDim2.new(1,0,0,inline and 164 or 184)
     end
     info:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitName)
     username:GetPropertyChangedSignal('TextBounds'):Connect(fitName)
@@ -409,19 +421,38 @@ local function addProfile(configs, page)
         subscription.Text = player.HasRobloxSubscription and "Active" or "Inactive"
         badge.Text = player.HasVerifiedBadge and "Yes" or "No"
     end
-    local showing = false
+    local clockTask
+    local function profileVisible()
+        return info.Parent and page.Parent and info.Visible and page.Visible and page.Parent.Visible and Library.Gui.Enabled
+    end
+    local function refreshScene()
+        clockTask = nil
+        local now = DateTime.now():ToLocalTime()
+        local message, index = profileScene(now.Hour)
+        greeting.Text = message
+        banner.ImageRectOffset = Vector2.new(0,index*166)
+        if profileVisible() then
+            clockTask = task.delay(60-now.Second-now.Millisecond/1000,refreshScene)
+        end
+    end
+    local function stopClock()
+        if clockTask then task.cancel(clockTask); clockTask=nil end
+    end
     local function profileVisibility()
-        local visible = info.Visible and page.Visible
-        if showing == visible then return end
-        showing = visible
-        if not visible then
+        stopClock()
+        if not profileVisible() then
             if value:IsFocused() then value:ReleaseFocus() end
             return
         end
+        refreshScene()
         refreshDetails()
     end
     info:GetPropertyChangedSignal("Visible"):Connect(profileVisibility)
     page:GetPropertyChangedSignal("Visible"):Connect(profileVisibility)
+    page.Parent:GetPropertyChangedSignal('Visible'):Connect(profileVisibility)
+    Library.Gui:GetPropertyChangedSignal('Enabled'):Connect(profileVisibility)
+    info.Destroying:Once(stopClock)
+    refreshScene()
     refreshDetails()
 
     -- Keep one scrolling surface, including on phones where the tab rows fill most of the page.

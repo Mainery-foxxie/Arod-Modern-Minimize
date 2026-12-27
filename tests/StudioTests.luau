@@ -410,9 +410,16 @@ return function(lib, gui, userPage)
 		test(detail:FindFirstChild('ActivityIcon') and detail:FindFirstChild('AgeIcon'),'friend detail symbols')
 		local info=userPage.UserInfo
 		local banner=info:FindFirstChild('MidnightPeaks')
-		test(banner and banner.ImageContent.Object and banner.ImageContent.Object.Size==Vector2.new(816,166),'Midnight Peaks banner is available offline')
+		test(banner and banner.ImageContent.Object and banner.ImageContent.Object.Size==Vector2.new(816,664),'all four profile scenes are available offline')
+		local greeting=info:FindFirstChild('Greeting')
+		local messages={'Good morning','Good afternoon','Good evening','Good night'}
+		local hour=DateTime.now():ToLocalTime().Hour
+		local slot=if hour<5 or hour>=21 then 4 elseif hour>=17 then 3 elseif hour>=12 then 2 else 1
+		test(greeting and greeting.Text==messages[slot] and greeting.TextFits,'the profile greets the player in local time')
+		test(banner.ImageRectSize==Vector2.new(816,166) and banner.ImageRectOffset==Vector2.new(0,(slot-1)*166),'profile artwork matches the greeting')
 		local portrait=info.Avatar
 		local edge=banner.AbsolutePosition.Y+banner.AbsoluteSize.Y
+		test(greeting.AbsolutePosition.Y>=portrait.AbsolutePosition.Y+portrait.AbsoluteSize.Y and greeting.AbsolutePosition.Y+greeting.AbsoluteSize.Y<=info.DisplayName.AbsolutePosition.Y,'greeting fits between avatar and name')
 		test(math.abs(portrait.AbsolutePosition.X+portrait.AbsoluteSize.X/2-info.AbsolutePosition.X-info.AbsoluteSize.X/2)<1 and portrait.AbsolutePosition.Y<edge and portrait.AbsolutePosition.Y+portrait.AbsoluteSize.Y>edge,'centered avatar crosses the banner edge')
 		test(info.DisplayName.TextXAlignment==Enum.TextXAlignment.Center and info.DisplayName.AbsolutePosition.Y>=portrait.AbsolutePosition.Y+portrait.AbsoluteSize.Y,'display name clears the portrait')
 		test(info.UserId.Text=='User ID: '..game.Players.LocalPlayer.UserId and info.UserId.TextFits and info.Username.TextFits,'profile shows the current player ID and username')

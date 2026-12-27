@@ -47,7 +47,7 @@ def pack(image):
 def build(download):
     specs = json.loads((ROOT / 'assets/manifest.json').read_text('utf8'))['images']
     images = {name: asset(name, specs[name], download) for name in
-              ('Ember.png', 'ThemeBanners.png', 'MidnightPeaks.png')}
+              ('Ember.png', 'ThemeBanners.png', 'ProfilePeaks.png')}
     root = ET.Element('roblox', version='4')
     workspace = item(root, 'Workspace', 'Workspace')
     spawn = item(workspace, 'SpawnLocation', 'Spawn').find('Properties')

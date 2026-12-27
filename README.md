@@ -33,7 +33,16 @@ The library loads without a key prompt or sample tabs. Add your own controls, th
 
 Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`, then enter the key. The single file contains all client code. It downloads artwork as needed, verifies the SHA-256 checksums, and caches the files in `Arod/media` in the Real workspace.
 
-**User Info → Profile** centers your avatar on the Midnight Peaks banner. The banner tint and avatar ring follow the current theme accent. Below your name, you can copy your username or ID and check your account age, subscription and verified badge. Real also shows an estimated join date in UTC and the executor name and version.
+**User Info → Profile** changes the mountain scene and greeting using your device’s local time. The banner tint and avatar ring follow your theme accent. Your window wallpaper stays the same.
+
+| Local time | Profile banner | Greeting |
+| --- | --- | --- |
+| 05:00–11:59 | Sunrise | Good morning |
+| 12:00–16:59 | Afternoon sky | Good afternoon |
+| 17:00–20:59 | Sunset | Good evening |
+| 21:00–04:59 | Midnight Peaks | Good night |
+
+The profile refreshes when you open it and at the start of each minute while it’s visible. Below your name, you can copy your username or ID and check your account age, subscription and verified badge. Real also shows an estimated join date in UTC and the executor name and version.
 
 Scroll down to **HWID**. **Show** reveals the hardware ID until you hide it, leave the profile, close the window or switch apps. **Copy** writes it to the system clipboard without revealing it. Arod keeps it out of saved settings and network requests. Clipboard history may retain a copy.
 
@@ -134,7 +143,8 @@ The editor reads its artwork from [assets/images](assets/images/) and bundles it
 | File | Used for |
 | --- | --- |
 | [Ember.png](assets/images/Ember.png) | 384×264 key prompt and still background |
-| [MidnightPeaks.png](assets/images/MidnightPeaks.png) | 816×166 profile banner |
+| [ProfilePeaks.png](assets/images/ProfilePeaks.png) | Four 816×166 profile scenes, from sunrise to night |
+| [MidnightPeaks.png](assets/images/MidnightPeaks.png) | Original night artwork for older builds |
 | [ThemeBanners.png](assets/images/ThemeBanners.png) | 19 theme banners, each 180×60 |
 
 The manifest includes direct download URLs, file sizes and SHA-256 checksums. Platform icons and cursors keep their Roblox asset IDs. Other icons are drawn in Luau. Theme names and logos belong to their respective owners.
@@ -150,6 +160,7 @@ python build_editor.py MyArod.rbxlx
 python build_editor.py --from-github MyArodOnline.rbxlx
 python build_real.py MyArodReal.luau
 python -m unittest discover -s tests -v
+lune run tests/ProfileTimeTests.luau
 ```
 
 The first command uses the checked-in images. The second downloads the three PNGs and verifies their sizes and hashes. The third bundles the client modules for Real. Use a new output filename for each build. The tests compare the distributed scripts and embedded artwork to the source. Run `lune run tests/MusicTests.luau` to check playlist navigation and filtering.
