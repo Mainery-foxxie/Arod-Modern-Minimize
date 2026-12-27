@@ -31,9 +31,11 @@ The library loads without a key prompt or sample tabs. Add your own controls, th
 
 ## Open the full editor in Real
 
-Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`, then enter the key. The single file contains all client code. On first use it downloads the four artwork files from this repository, verifies their SHA-256 checksums, and caches them in `Arod/media` in the Real workspace.
+Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`, then enter the key. The single file contains all client code. It downloads artwork as needed, verifies the SHA-256 checksums, and caches the files in `Arod/media` in the Real workspace.
 
-**User Info → Profile** shows the account age in days, an estimated join date in UTC, and the executor name and version. Scroll down to **HWID**. **Show** reveals the hardware ID until you hide it, leave the profile, close the window or switch apps. **Copy** writes it to the system clipboard without revealing it. Arod keeps it out of saved settings and network requests. Clipboard history may retain a copy.
+**User Info → Profile** centers your avatar on the Midnight Peaks banner. Below your name, you can copy your username or ID and check your account age, subscription and verified badge. Real also shows an estimated join date in UTC and the executor name and version.
+
+Scroll down to **HWID**. **Show** reveals the hardware ID until you hide it, leave the profile, close the window or switch apps. **Copy** writes it to the system clipboard without revealing it. Arod keeps it out of saved settings and network requests. Clipboard history may retain a copy.
 
 **Copy username**, **Copy ID** and **Copy JSON** use `setclipboard`. Saved and exported files can contain media links, including query strings. Remove private links before sharing a file.
 
@@ -132,11 +134,12 @@ The editor reads its artwork from [assets/images](assets/images/) and bundles it
 | File | Used for |
 | --- | --- |
 | [Ember.png](assets/images/Ember.png) | 384×264 key prompt and still background |
+| [MidnightPeaks.png](assets/images/MidnightPeaks.png) | 816×166 profile banner |
 | [ThemeBanners.png](assets/images/ThemeBanners.png) | 19 theme banners, each 180×60 |
 
 The manifest includes direct download URLs, file sizes and SHA-256 checksums. Platform icons and cursors keep their Roblox asset IDs. Other icons are drawn in Luau. Theme names and logos belong to their respective owners.
 
-The Studio demo embeds the two PNGs and starts with HTTP disabled. Supported custom GIF links for **Reopen image** require HTTP requests enabled in a local Studio session.
+The Studio demo embeds all three PNGs and starts with HTTP disabled. Supported custom GIF links for **Reopen image** require HTTP requests enabled in a local Studio session.
 
 ## Build and verify
 
@@ -149,6 +152,6 @@ python build_real.py MyArodReal.luau
 python -m unittest discover -s tests -v
 ```
 
-The first command uses the checked-in images. The second downloads the two PNGs and verifies their sizes and hashes. The third bundles the client modules for Real. Use a new output filename for each build. The tests compare the distributed scripts and embedded artwork to the source. Run `lune run tests/MusicTests.luau` to check playlist navigation and filtering.
+The first command uses the checked-in images. The second downloads the three PNGs and verifies their sizes and hashes. The third bundles the client modules for Real. Use a new output filename for each build. The tests compare the distributed scripts and embedded artwork to the source. Run `lune run tests/MusicTests.luau` to check playlist navigation and filtering.
 
 Pass a fresh copy of the library to [LibraryTests.luau](tests/LibraryTests.luau) to test startup, both Settings modes, theme changes and the positional API.

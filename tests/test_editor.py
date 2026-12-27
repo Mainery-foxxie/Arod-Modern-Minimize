@@ -26,7 +26,7 @@ class EditorTest(unittest.TestCase):
     def test_image_manifest(self):
         assets = ROOT / 'assets'
         images = json.loads((assets / 'manifest.json').read_text('utf8'))['images']
-        self.assertEqual(set(images), {'Ember.png', 'ThemeBanners.png'})
+        self.assertEqual(set(images), {'Ember.png', 'ThemeBanners.png', 'MidnightPeaks.png'})
         self.assertFalse(list(assets.rglob('*.gif')))
         for filename, spec in images.items():
             with self.subTest(filename=filename):
@@ -69,7 +69,8 @@ class EditorTest(unittest.TestCase):
             return zstd.decompress(base64.b64decode(encoded, validate=True))
 
         assets = ROOT / 'assets/images'
-        for key in ('ThemeBanners', 'Ember'):
+        self.assertIn('MidnightPeaks', items, 'Studio needs the profile banner with HTTP disabled')
+        for key in ('ThemeBanners', 'Ember', 'MidnightPeaks'):
             with Image.open(assets / (key + '.png')) as image:
                 self.assertEqual(pixels(value(items[key])), image.convert('RGBA').tobytes())
         self.assertTrue({'Lanterns', 'GIF'}.isdisjoint(items))

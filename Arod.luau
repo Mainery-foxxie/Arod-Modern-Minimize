@@ -1766,6 +1766,7 @@ local originals={}
 for name,hash in {
     ['ThemeBanners.png']='32da66206a37ea0b1d2358ca42d39888985c2b7b653c7a71c2d4931ce4180931',
     ['Ember.png']='6e5cbdeb4f4c311fa2df4f2818a2349ee2021d179d2092105208ac51fc157fe8',
+    ['MidnightPeaks.png']='91da01829a5456e363e4ac2a5ba0f30e4a5d031bba34cb448a0f6790ea1435ba',
 } do
     -- Saved themes may still use the original URLs.
     originals[artwork..name],originals[assetRoot..name]=hash,hash

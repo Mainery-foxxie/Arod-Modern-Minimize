@@ -1770,6 +1770,7 @@ local originals={}
 for name,hash in {
     ['ThemeBanners.png']='32da66206a37ea0b1d2358ca42d39888985c2b7b653c7a71c2d4931ce4180931',
     ['Ember.png']='6e5cbdeb4f4c311fa2df4f2818a2349ee2021d179d2092105208ac51fc157fe8',
+    ['MidnightPeaks.png']='91da01829a5456e363e4ac2a5ba0f30e4a5d031bba34cb448a0f6790ea1435ba',
 } do
     -- Saved themes may still use the original URLs.
     originals[artwork..name],originals[assetRoot..name]=hash,hash
@@ -26555,7 +26556,7 @@ local function decorate(lib,frame,prefs)
         local opacity=p.PanelOpacity/100
         if tabRows[obj] then
             local visibility=1-p.GuiTransparency/100
-            local stacked=obj.Name=='TabRow'
+            local stacked=obj.Name=='TabRow' or obj.Name=='UserInfoTabs'
             if stacked then
                 -- Fade to zero below the default; keep the labels legible over wallpaper above it.
                 local strength=math.min(1,p.PanelOpacity/defaults.PanelOpacity)
@@ -26566,7 +26567,7 @@ local function decorate(lib,frame,prefs)
             bubble.BackgroundTransparency=1-opacity
             bubble.Tint.BackgroundTransparency=1-(stacked and .24 or .1)*opacity
             bubble.UIStroke.Transparency=1-(stacked and .7 or .35)*visibility
-            if stacked then obj.UIStroke.Transparency=1-.6*visibility end
+            if stacked then local edgeStroke=obj:FindFirstChildOfClass('UIStroke'); if edgeStroke then edgeStroke.Transparency=1-.6*visibility end end
             local shadow=obj:FindFirstChildOfClass('UIShadow')
             if shadow then shadow.Transparency=1-.45*opacity end
             for _,edge in tabRows[obj] do edge.Transparency=1-.8*(1-visibility)^2 end
@@ -26593,6 +26594,8 @@ local function decorate(lib,frame,prefs)
             if Input.PreferredInput==Enum.PreferredInput.Touch then h=math.max(h,size=='Small' and 40 or 48) end
             if obj.Name=='TabRow' then
                 h=if p.TopBarStyle=='Icon + Label' then math.max(64,p.ControlHeightLarge+28) else math.max(44,h)
+            elseif obj.Name=='UserInfoTabs' or obj.Name=='CopyActions' then
+                h=math.max(44,h)
             end
             if obj:GetAttribute('ControlSize') then
                 obj.Position=UDim2.new(obj.Position.X.Scale,obj.Position.X.Offset,.5,-math.floor(h/2))
@@ -28070,6 +28073,12 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         return true
     end
     function ref:ThemeChanged()
+        local profileBanner=page:FindFirstChild('MidnightPeaks',true)
+        if profileBanner then
+            local accent=lib:ThemeColors().ACCENT
+            local m=math.max(accent.R,accent.G,accent.B)
+            profileBanner.ImageColor3=m==0 and white or Color3.new(accent.R/m,accent.G/m,accent.B/m):Lerp(white,.28)
+        end
         local banner,atlas=paintGallery(theme:Get(),state.ACCENT~='')
         local preview=tiles.Theme.Preview
         if banner and atlas then
@@ -28313,90 +28322,91 @@ local function addProfile(configs, page)
     local profileTab, friendsTab = sections.Left, sections.Right
     sections:Select(profileTab)
     local subnav = profileTab.Parent
-    subnav.Name, subnav.Size = "UserInfoTabs", UDim2.new(1,0,0,touch and 48 or 36)
+    subnav.Name, subnav.Size = "UserInfoTabs", UDim2.new(1,0,0,touch and 48 or 44)
     profileTab.Name, friendsTab.Name = "Profile", "Friends"
 
     local info = Instance.new("Frame",page)
-    info.Name, info.LayoutOrder, info.BackgroundColor3 = "UserInfo", subnav.LayoutOrder+1, colors.SURFACE
-    info.Size = UDim2.new(1,0,0,110)
-    Instance.new("UICorner",info).CornerRadius = UDim.new(0,9)
-    local sky = shape(info, "Sky", 0,0,0,0,colors.ACCENT,9)
-    sky.Size = UDim2.fromScale(1,1)
-    local fade = Instance.new("UIGradient",sky)
-    fade.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),
-        NumberSequenceKeypoint.new(0.62,0.97), NumberSequenceKeypoint.new(1,0.9)})
-    outline(info, colors.ACCENT, 1).Transparency = 0.68
+    info.Name, info.LayoutOrder, info.BackgroundTransparency = "UserInfo", subnav.LayoutOrder+1, 1
+    local function bannerTint(accent)
+        local m=math.max(accent.R,accent.G,accent.B)
+        if m==0 then return Color3.new(1,1,1) end
+        return Color3.new(accent.R/m,accent.G/m,accent.B/m):Lerp(Color3.new(1,1,1),.28)
+    end
+    local banner = Instance.new('ImageLabel',info)
+    banner.Name, banner.Size, banner.ScaleType = 'MidnightPeaks', UDim2.new(1,0,0,83), Enum.ScaleType.Crop
+    banner.BackgroundColor3, banner.BorderSizePixel, banner.ImageColor3 = colors.ACCENT_DIM, 0, bannerTint(colors.ACCENT)
+    Instance.new('UICorner',banner).CornerRadius = UDim.new(0,13)
+    if Library.UI.WebMedia then
+        Library.UI.IconImage(banner,Library.UI.Artwork..'MidnightPeaks.png')
+    else
+        -- Leave the theme color behind the avatar if Studio runs out of image memory.
+        local canvas
+        local ok = pcall(function()
+            local enc = serviceRef(game:GetService('EncodingService'))
+            local assets = serviceRef(game:GetService('AssetService'))
+            local packed = enc:Base64Decode(buffer.fromstring(script.Appearance.MidnightPeaks.Value))
+            local pixels = enc:DecompressBuffer(packed,Enum.CompressionAlgorithm.Zstd)
+            canvas = assert(assets:CreateEditableImage({Size=Vector2.new(816,166)}))
+            canvas:WritePixelsBuffer(Vector2.zero,canvas.Size,pixels)
+            banner.ImageContent = Content.fromObject(canvas)
+        end)
+        if ok then banner.Destroying:Once(function() canvas:Destroy() end)
+        elseif canvas then canvas:Destroy() end
+    end
+    local portrait = avatar(info,0,66)
+    portrait.AnchorPoint, portrait.Position, portrait.ZIndex = Vector2.new(.5,.5), UDim2.new(.5,0,0,56), 2
+    outline(portrait,colors.ACCENT,2).BorderOffset = UDim.new(0,2)
+    local mint = Color3.fromHex('7DE6BB')
+    local presence = shape(info,'Status',0,0,72,24,Color3.fromHex('122821'),12)
+    presence.Position, presence.ZIndex = UDim2.new(1,-84,0,11), 3
+    outline(presence,Color3.fromHex('245040'),1)
+    shape(presence,'Dot',10,9,6,6,mint,3)
+    label(presence,'Caption','Online',24,3,13,true).TextColor3=mint
 
-    -- Draw the two halves on opposite sides of the portrait, like a planet's rings.
-    path(sky, "FarArc", {{112,35,0,0,-6,-13},{52,31,28,-11,-28,11},{12,75,-6,-13}}, colors.ACCENT, 1.5)
-    local portrait = avatar(info, 27, 70)
-    portrait.ZIndex = 2
-    outline(portrait, colors.ACCENT, 2).BorderOffset = UDim.new(0,3)
-    local orbit = path(info, "Orbit", {{12,75,0,0,6,13},{72,79,-28,11,28,-11},{112,35,6,13}}, colors.ACCENT, 2)
-    orbit.ZIndex = 3
-    local sweep = shape(info,"Sweep",112,35,6,6,colors.TEXT,3)
-    sweep.AnchorPoint, sweep.ZIndex = Vector2.new(0.5,0.5), 4
-    outline(sweep,colors.ACCENT,2)
-    local progress = Instance.new("NumberValue",sweep)
-    progress.Value = 1
-    progress.Changed:Connect(function(t) sweep.Position = orbit:GetPositionOnCurveArcLength(t) end)
-    local motion
-    local function star(parent, x, y, r, color)
-        shape(parent,"Star",x-r,y-1,2*r,2,color,1)
-        shape(parent,"Ray",x-1,y-r,2,2*r,color,1)
-        local core = shape(parent,"Core",x,y,r,r,color,1)
-        core.AnchorPoint, core.Rotation = Vector2.new(0.5,0.5), 45
-    end
-    star(sky, 20, 22, 5, colors.TEXT)
-    star(sky, 103, 88, 4, colors.ACCENT)
-    shape(sky,"Star",91,12,3,3,colors.TEXT,2)
-    shape(sky,"Star",13,46,2,2,colors.ACCENT,1)
-    local stars = shape(sky,"Stars",0,0,60,110,colors.SURFACE)
-    stars.BackgroundTransparency, stars.Position = 1, UDim2.new(1,-60,0,0)
-    star(stars, 31, 74, 5, colors.ACCENT)
-    star(stars, 8, 56, 3, colors.TEXT)
-    shape(stars,"Star",10,88,3,3,colors.ACCENT,2)
-    shape(stars,"Star",43,51,2,2,colors.TEXT,1)
-    local presence = shape(info,"Status",0,0,68,22,colors.SURFACE2,11)
-    presence.ZIndex = 4
-    outline(presence,colors.ACCENT,1).Transparency = 0.48
-    shape(presence,"Dot",9,8,6,6,colors.ACCENT,3)
-    label(presence,"Caption","Online",21,2,12,true)
-    local function identity(key, text, y, height, size, bold)
-        local line = label(info, key, text, 126, y, size, bold)
-        line.Size = UDim2.new(1,-134,0,height)
-        line.TextWrapped, line.TextScaled, line.TextTruncate = true, true, Enum.TextTruncate.None
-        local limit = Instance.new("UITextSizeConstraint",line)
-        limit.MinTextSize, limit.MaxTextSize = 12, size
-        return line
-    end
-    local display = identity("DisplayName", name, 8, 38, 22, true)
-    local username = identity("Username", "@"..player.Name, 46, 30, 14, false)
-    local userId = label(info, "UserId", "User ID: "..player.UserId, 126, 79, 13, false)
-    username.TextTransparency, userId.TextTransparency = 0.12, 0.24
-    local function fitName()
-        local widest = math.max(display.TextBounds.X,username.TextBounds.X,userId.TextBounds.X)
-        stars.Visible = username.Visible and info.AbsoluteSize.X > math.max(354, widest+190)
-        presence.Position = info.AbsoluteSize.X > display.TextBounds.X+222 and UDim2.new(1,-80,0,15) or UDim2.fromOffset(28,86)
-    end
-    info:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitName)
-    display:GetPropertyChangedSignal("TextBounds"):Connect(fitName)
-    username:GetPropertyChangedSignal("TextBounds"):Connect(fitName)
-    fitName()
+    local display = label(info,'DisplayName',name,4,96,22,true)
+    display.Size, display.TextXAlignment = UDim2.new(1,-8,0,26), Enum.TextXAlignment.Center
+    display.TextScaled = true
+    local limit = Instance.new('UITextSizeConstraint',display)
+    limit.MinTextSize, limit.MaxTextSize = 12, 22
+    local username = label(info,'Username','@'..player.Name,0,121,14,false)
+    local userId = label(info,'UserId','User ID: '..player.UserId,0,121,14,false)
+    username.TextColor3, userId.TextColor3 = colors.TEXT, colors.TEXT_DIM
+    username.TextXAlignment, userId.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
+    local dot = shape(info,'Separator',0,0,3,3,colors.TEXT_DIM,2)
 
     -- Keep a selectable field for clients without clipboard access.
     local value = Instance.new("TextBox", info)
     value.Name, value.Text, value.Visible = "CopyValue", "", false
     value.ClearTextOnFocus, value.TextEditable = false, false
-    value.Position, value.Size = UDim2.fromOffset(122,47), UDim2.new(1,-134,0,30)
+    value.Position, value.Size = UDim2.fromOffset(8,96), UDim2.new(1,-16,0,28)
     value.BackgroundColor3, value.TextColor3 = colors.BG, colors.TEXT
     value.Font, value.TextSize = Enum.Font.GothamMedium, 14
     Instance.new("UICorner",value).CornerRadius = UDim.new(0,6)
-    local hint = label(info, "CopyHint", "", 126, 80, 12, false)
-    hint.Visible = false
+    local hint = label(info, 'CopyHint', '', 1, 126, 12, false)
+    hint.Visible, hint.TextXAlignment = false, Enum.TextXAlignment.Center
+    local function fitName()
+        local width=info.AbsoluteSize.X
+        local u,id=math.ceil(username.TextBounds.X),math.ceil(userId.TextBounds.X)
+        local inline=u>0 and id>0 and u+id+32<=width
+        local x=math.floor((width-u-id-24)/2)
+        username.Size=UDim2.new(1,0,0,19)
+        userId.Size=username.Size
+        username.Position=UDim2.new(0,inline and x or 0,0,121)
+        userId.Position=UDim2.new(0,inline and x+u+24 or 0,0,inline and 121 or 141)
+        if inline then
+            username.Size,userId.Size=UDim2.fromOffset(u,19),UDim2.fromOffset(id,19)
+            dot.Position=UDim2.fromOffset(x+u+10,129)
+        end
+        dot.Visible=inline and not value.Visible
+        info.Size=UDim2.new(1,0,0,inline and 144 or 164)
+    end
+    info:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitName)
+    username:GetPropertyChangedSignal('TextBounds'):Connect(fitName)
+    userId:GetPropertyChangedSignal('TextBounds'):Connect(fitName)
+    fitName()
     local function finishCopy()
         value.Visible, hint.Visible = false, false
-        username.Visible, userId.Visible = true, true
+        display.Visible, username.Visible, userId.Visible = true, true, true
         fitName()
     end
     value.FocusLost:Connect(finishCopy)
@@ -28406,7 +28416,7 @@ local function addProfile(configs, page)
             Library:Notify({Title='Copied',Content=text==player.Name and 'Username copied.' or 'User ID copied.',Icon='check',Duration=2})
             return
         end
-        username.Visible, userId.Visible, stars.Visible = false, false, false
+        display.Visible, username.Visible, userId.Visible, dot.Visible = false, false, false, false
         hint.Text = uis.PreferredInput == Enum.PreferredInput.Touch and "Hold text, then tap Copy." or "Press Ctrl+C or Cmd+C."
         value.Text, value.Visible, hint.Visible = text, true, true
         local top = value.AbsolutePosition.Y - page.AbsolutePosition.Y - 4
@@ -28419,7 +28429,7 @@ local function addProfile(configs, page)
     actions.Left.Name, actions.Right.Name = "CopyUsername", "CopyUserId"
     local row = actions.Left.Parent
     row.LayoutOrder = info.LayoutOrder+1
-    row.Name, row.Size = "CopyActions", UDim2.new(1,0,0,touch and 48 or 38)
+    row.Name, row.Size = "CopyActions", UDim2.new(1,0,0,touch and 48 or 44)
     for _,button in {actions.Left, actions.Right} do
         button.Size = UDim2.new(0.5,-4,1,0)
         local text = button:FindFirstChildOfClass("TextLabel")
@@ -28441,15 +28451,16 @@ local function addProfile(configs, page)
     local pills = {}
     local function detail(key, caption)
         local pill = shape(details,key.."Pill",0,0,0,0,colors.SURFACE,9)
-        pill:SetAttribute('PanelFill',true)
-        outline(pill,colors.BORDER,1).Transparency = 0.45
+        pill.BackgroundTransparency = 1
+        local divider = shape(details,key.."Divider",0,0,1,42,colors.BORDER)
+        divider.BackgroundTransparency, divider.Visible = .55, false
         local icon = shape(pill,key.."Icon",12,0,16,16,colors.SURFACE)
         icon.Position = UDim2.new(0,12,0.5,-8)
         icon.BackgroundTransparency = 1
         local title = label(pill, key.."Label", caption, 36, 8, 12, false)
         title.TextColor3 = colors.TEXT_DIM
         local result = label(pill, key, "", 36, 27, 13, true)
-        table.insert(pills, {pill, title, result})
+        table.insert(pills, {pill, title, result, icon, divider})
         return result, icon
     end
     local age, clock = detail("AccountAge", "Account age")
@@ -28478,18 +28489,32 @@ local function addProfile(configs, page)
     path(shield,"Shield",{{8,1},{14,3},{14,8},{12,12},{8,15},{4,12},{2,8},{2,3}},colors.ACCENT,1.5).Closed = true
     path(shield,"Check",{{5,7},{7,9},{11,5}},colors.ACCENT,1.5)
     local function fitPills()
-        local wide = details.AbsoluteSize.X >= 394
+        local wide = details.AbsoluteSize.X >= 340
         details.Size = UDim2.new(1,0,0,wide and math.ceil(#pills/3)*66-8 or #pills*48-8)
         for i,parts in ipairs(pills) do
-            local pill, title, result = table.unpack(parts)
+            local pill, title, result, icon, divider = table.unpack(parts)
             local column=(i-1)%3
-            pill.Size = wide and UDim2.new(1/3,-4,0,58) or UDim2.new(1,0,0,40)
-            pill.Position = wide and UDim2.new(column/3,column*2,0,math.floor((i-1)/3)*66) or UDim2.fromOffset(0,(i-1)*48)
-            title.Position = UDim2.fromOffset(36,wide and 9 or 11)
-            title.Size = UDim2.new(1,wide and -40 or -142,0,18)
-            result.Position = wide and UDim2.fromOffset(36,30) or UDim2.new(1,-104,0,11)
-            result.Size = wide and UDim2.new(1,-40,0,18) or UDim2.fromOffset(90,18)
-            result.TextXAlignment = wide and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
+            local rowY=math.floor((i-1)/3)*66
+            pill.Size = wide and UDim2.new(1/3,0,0,58) or UDim2.new(1,0,0,40)
+            pill.Position = wide and UDim2.new(column/3,0,0,rowY) or UDim2.fromOffset(0,(i-1)*48)
+            icon.Visible = not wide
+            divider.Visible = wide and column>0
+            if wide then
+                divider.Position = UDim2.new(column/3,0,0,rowY+8)
+                title.Position = UDim2.new(0,4,0,9)
+                title.Size = UDim2.new(1,-8,0,18)
+                title.TextXAlignment = Enum.TextXAlignment.Center
+                result.Position = UDim2.new(0,4,0,30)
+                result.Size = UDim2.new(1,-8,0,18)
+                result.TextXAlignment = Enum.TextXAlignment.Center
+            else
+                title.Position = UDim2.fromOffset(36,11)
+                title.Size = UDim2.new(1,-142,0,18)
+                title.TextXAlignment = Enum.TextXAlignment.Left
+                result.Position = UDim2.new(1,-104,0,11)
+                result.Size = UDim2.fromOffset(90,18)
+                result.TextXAlignment = Enum.TextXAlignment.Right
+            end
         end
     end
     details:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPills)
@@ -28570,18 +28595,11 @@ local function addProfile(configs, page)
         local visible = info.Visible and page.Visible
         if showing == visible then return end
         showing = visible
-        if motion then motion:Cancel() end
-        progress.Value = 1
         if not visible then
             if value:IsFocused() then value:ReleaseFocus() end
             return
         end
         refreshDetails()
-        local timing=Library:MotionInfo(.55,Enum.EasingStyle.Quad)
-        if timing.Time>0 then
-            progress.Value = 0
-            motion=Library.UI.Tween(progress,timing,{Value=1})
-        end
     end
     info:GetPropertyChangedSignal("Visible"):Connect(profileVisibility)
     page:GetPropertyChangedSignal("Visible"):Connect(profileVisibility)

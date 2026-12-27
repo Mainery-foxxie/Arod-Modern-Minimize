@@ -47,7 +47,7 @@ def pack(image):
 def build(download):
     specs = json.loads((ROOT / 'assets/manifest.json').read_text('utf8'))['images']
     images = {name: asset(name, specs[name], download) for name in
-              ('Ember.png', 'ThemeBanners.png')}
+              ('Ember.png', 'ThemeBanners.png', 'MidnightPeaks.png')}
     root = ET.Element('roblox', version='4')
     workspace = item(root, 'Workspace', 'Workspace')
     spawn = item(workspace, 'SpawnLocation', 'Spawn').find('Properties')
@@ -76,9 +76,9 @@ def build(download):
     item(demo, 'ModuleScript', 'KeyPrompt', source='editor/KeyPrompt.luau')
     appearance = item(demo, 'ModuleScript', 'Appearance', source='assets/settings/Appearance.luau')
     item(appearance, 'ModuleScript', 'ReopenMedia', source='assets/settings/ReopenMedia.luau')
-    for name in ('Ember', 'ThemeBanners'):
-        with Image.open(io.BytesIO(images[name + '.png'])) as image:
-            item(appearance, 'StringValue', name, value=pack(image))
+    for filename, data in images.items():
+        with Image.open(io.BytesIO(data)) as image:
+            item(appearance, 'StringValue', Path(filename).stem, value=pack(image))
     return ET.tostring(root, encoding='utf-8')
 
 

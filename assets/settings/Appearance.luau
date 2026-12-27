@@ -1514,7 +1514,7 @@ local function decorate(lib,frame,prefs)
         local opacity=p.PanelOpacity/100
         if tabRows[obj] then
             local visibility=1-p.GuiTransparency/100
-            local stacked=obj.Name=='TabRow'
+            local stacked=obj.Name=='TabRow' or obj.Name=='UserInfoTabs'
             if stacked then
                 -- Fade to zero below the default; keep the labels legible over wallpaper above it.
                 local strength=math.min(1,p.PanelOpacity/defaults.PanelOpacity)
@@ -1525,7 +1525,7 @@ local function decorate(lib,frame,prefs)
             bubble.BackgroundTransparency=1-opacity
             bubble.Tint.BackgroundTransparency=1-(stacked and .24 or .1)*opacity
             bubble.UIStroke.Transparency=1-(stacked and .7 or .35)*visibility
-            if stacked then obj.UIStroke.Transparency=1-.6*visibility end
+            if stacked then local edgeStroke=obj:FindFirstChildOfClass('UIStroke'); if edgeStroke then edgeStroke.Transparency=1-.6*visibility end end
             local shadow=obj:FindFirstChildOfClass('UIShadow')
             if shadow then shadow.Transparency=1-.45*opacity end
             for _,edge in tabRows[obj] do edge.Transparency=1-.8*(1-visibility)^2 end
@@ -1552,6 +1552,8 @@ local function decorate(lib,frame,prefs)
             if Input.PreferredInput==Enum.PreferredInput.Touch then h=math.max(h,size=='Small' and 40 or 48) end
             if obj.Name=='TabRow' then
                 h=if p.TopBarStyle=='Icon + Label' then math.max(64,p.ControlHeightLarge+28) else math.max(44,h)
+            elseif obj.Name=='UserInfoTabs' or obj.Name=='CopyActions' then
+                h=math.max(44,h)
             end
             if obj:GetAttribute('ControlSize') then
                 obj.Position=UDim2.new(obj.Position.X.Scale,obj.Position.X.Offset,.5,-math.floor(h/2))
@@ -3029,6 +3031,12 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         return true
     end
     function ref:ThemeChanged()
+        local profileBanner=page:FindFirstChild('MidnightPeaks',true)
+        if profileBanner then
+            local accent=lib:ThemeColors().ACCENT
+            local m=math.max(accent.R,accent.G,accent.B)
+            profileBanner.ImageColor3=m==0 and white or Color3.new(accent.R/m,accent.G/m,accent.B/m):Lerp(white,.28)
+        end
         local banner,atlas=paintGallery(theme:Get(),state.ACCENT~='')
         local preview=tiles.Theme.Preview
         if banner and atlas then

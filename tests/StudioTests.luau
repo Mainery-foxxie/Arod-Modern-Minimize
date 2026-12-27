@@ -166,7 +166,9 @@ return function(lib, gui, userPage)
 		frame.Size=size; task.wait()
 		test(math.abs(sidebar.BackgroundTransparency-.9)<.001 and sidebar.BackgroundTransparency==nav.BackgroundTransparency,'sidebar follows initial 10% panel opacity')
 		local topTransparency=top.BackgroundTransparency
-		for _,surface in {tabs,palette.ThemeCategory,palette.Saved,userPage.ProfileHeader.Head,userPage.EditorProfiles.Refresh,userPage.EditorActions.Left} do
+		test(tabs.AbsoluteSize.Y>=44 and tabs.BackgroundTransparency<.5 and tabs.SelectionBubble.BackgroundTransparency<.3,'profile tabs keep a visible selection and full hit targets')
+		local subtabTransparency=tabs.SelectionBubble.BackgroundTransparency
+		for _,surface in {palette.ThemeCategory,palette.Saved,userPage.ProfileHeader.Head,userPage.EditorProfiles.Refresh,userPage.EditorActions.Left} do
 			test(surface.BackgroundTransparency==nav.BackgroundTransparency,'panel opacity on '..surface:GetFullName())
 		end
 		for _,menu in userPage:GetChildren() do
@@ -177,8 +179,13 @@ return function(lib, gui, userPage)
 			end
 		end
 		test(math.abs(sidebar.TextBox.BackgroundTransparency-nav.BackgroundTransparency)<.001,'search follows panel opacity')
-		for _,pill in {userPage.AccountDetails.AccountAgePill,userPage.AccountDetails.SubscriptionPill,userPage.AccountDetails.VerifiedBadgePill} do
-			test(math.abs(pill.BackgroundTransparency-nav.BackgroundTransparency)<.001,'account card follows panel opacity: '..pill.Name)
+		local details=userPage.AccountDetails
+		for _,key in {'AccountAge','Subscription','VerifiedBadge'} do
+			local cell=details[key..'Pill']
+			test(cell.BackgroundTransparency==1 and cell[key].Text~='' and cell[key].TextFits,'profile statistic is readable: '..key)
+			if details.AbsoluteSize.X>=340 then
+				test(cell[key].TextXAlignment==Enum.TextXAlignment.Center and cell[key].AbsolutePosition.Y>cell[key..'Label'].AbsolutePosition.Y,'profile value below caption: '..key)
+			end
 		end
 		test(footer.DisplayName.TextTransparency==0,'identity stays readable')
 		test(frame.Backdrop and frame.Backdrop:IsA('CanvasGroup') and math.abs(frame.Backdrop.GroupTransparency)<.001,'window backdrop starts opaque')
@@ -251,6 +258,7 @@ return function(lib, gui, userPage)
 			set(background.WindowOpacity,100)
 			set(background.PanelOpacity,0)
 			test(top.BackgroundTransparency==1 and top.SelectionBubble.BackgroundTransparency==1 and top.SelectionBubble.Tint.BackgroundTransparency==1,'zero panel opacity clears Settings tab fills')
+			test(tabs.BackgroundTransparency==1 and tabs.SelectionBubble.BackgroundTransparency==1 and userPage.CopyActions.CopyUsername.BackgroundTransparency==1,'zero panel opacity clears profile controls')
 			set(background.PanelOpacity,10)
 			test(math.abs(top.BackgroundTransparency-topTransparency)<.002,'restoring panel opacity restores the Settings bar')
 			set(background.PanelDepth,125)
@@ -268,7 +276,7 @@ return function(lib, gui, userPage)
 		end
 		transparencyValue:CaptureFocus(); transparencyValue.Text='45'; transparencyValue:ReleaseFocus(true); task.wait()
 		test(math.abs(frame.BackgroundTransparency-.45)<.02 and math.abs(frame.Backdrop.GroupTransparency-.45)<.02,'GUI transparency fades window and artwork')
-		test(math.abs(top.BackgroundTransparency-(1-(1-topTransparency)*.55))<.002 and math.abs(tabs.SelectionBubble.BackgroundTransparency-.945)<.002,'GUI transparency combines with tab opacity')
+		test(math.abs(top.BackgroundTransparency-(1-(1-topTransparency)*.55))<.002 and math.abs(tabs.SelectionBubble.BackgroundTransparency-(1-(1-subtabTransparency)*.55))<.002,'GUI transparency combines with tab opacity')
 		transparencyValue:CaptureFocus(); transparencyValue.Text='100'; transparencyValue:ReleaseFocus(true); task.wait()
 		for _,row in {top,tabs} do
 			local bubble=row.SelectionBubble
@@ -400,7 +408,18 @@ return function(lib, gui, userPage)
 		test(detail:FindFirstChild('DisplayName') and detail:FindFirstChild('Username') and detail:FindFirstChild('UserId'),'friend identity')
 		test(detail.Back:IsA('GuiButton') and detail.Back.Size.Y.Offset>=48,'return to friends on touch')
 		test(detail:FindFirstChild('ActivityIcon') and detail:FindFirstChild('AgeIcon'),'friend detail symbols')
-		test(userPage.UserInfo:FindFirstChild('Sweep') and userPage.AccountDetails:FindFirstChild('AccountAgePill'),'Orbit profile remains available')
+		local info=userPage.UserInfo
+		local banner=info:FindFirstChild('MidnightPeaks')
+		test(banner and banner.ImageContent.Object and banner.ImageContent.Object.Size==Vector2.new(816,166),'Midnight Peaks banner is available offline')
+		local portrait=info.Avatar
+		local edge=banner.AbsolutePosition.Y+banner.AbsoluteSize.Y
+		test(math.abs(portrait.AbsolutePosition.X+portrait.AbsoluteSize.X/2-info.AbsolutePosition.X-info.AbsoluteSize.X/2)<1 and portrait.AbsolutePosition.Y<edge and portrait.AbsolutePosition.Y+portrait.AbsoluteSize.Y>edge,'centered avatar crosses the banner edge')
+		test(info.DisplayName.TextXAlignment==Enum.TextXAlignment.Center and info.DisplayName.AbsolutePosition.Y>=portrait.AbsolutePosition.Y+portrait.AbsoluteSize.Y,'display name clears the portrait')
+		test(info.UserId.Text=='User ID: '..game.Players.LocalPlayer.UserId and info.UserId.TextFits and info.Username.TextFits,'profile shows the current player ID and username')
+		for _,button in {userPage.CopyActions.CopyUsername,userPage.CopyActions.CopyUserId} do
+			test(button.AbsoluteSize.Y>=44 and button.TextLabel.TextFits,'readable profile copy action: '..button.Name)
+		end
+		test(banner.ImageColor3.B==1 and banner.ImageColor3.R>.75 and banner.ImageColor3.R<.84 and banner.ImageColor3.G>.68 and banner.ImageColor3.G<.76,'profile banner starts with the Violet tint')
 	end
 	local function watch(obj, group)
 		local methods = covered[group] or {}
