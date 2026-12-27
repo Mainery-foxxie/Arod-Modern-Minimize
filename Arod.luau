@@ -1383,7 +1383,10 @@ local function _buildButtonRow(parent: Instance, nextOrder: () -> number, dims: 
 		table.insert(items,3,pair.MiddleRight)
 	end
 	local bubble, selected, slide
-	function pair:SetIcons(names)
+	local idleScale,activeScale=.84,.92
+	function pair:SetIcons(names,layout)
+		local above=layout=='Stacked'
+		if above then idleScale,activeScale=1.06,1.14 end
 		for i,item in items do
 			local label=item.TextLabel
 			local symbol=modernIcon(item,names[i],0,label.TextColor3)
@@ -1391,8 +1394,13 @@ local function _buildButtonRow(parent: Instance, nextOrder: () -> number, dims: 
 			label.AnchorPoint,symbol.AnchorPoint=Vector2.new(.5,.5),Vector2.new(.5,.5)
 			label.UITextSizeConstraint.MinTextSize,label.UITextSizeConstraint.MaxTextSize=10,13
 			local scale=Instance.new('UIScale',symbol)
-			scale.Scale=.84
+			scale.Scale=idleScale
 			local function fit()
+				if above then
+					label.Size,label.Position=UDim2.new(1,-6,0,17),UDim2.new(.5,0,.5,13)
+					symbol.Position=UDim2.new(.5,0,.5,label.Visible and -11 or 0)
+					return
+				end
 				local stacked=item.AbsoluteSize.X<96 and item.AbsoluteSize.Y>=36
 				label.Size=UDim2.new(1,stacked and -8 or -32,0,16)
 				label.Position=stacked and UDim2.new(.5,0,.5,9) or UDim2.new(.5,11,.5,0)
@@ -1405,8 +1413,8 @@ local function _buildButtonRow(parent: Instance, nextOrder: () -> number, dims: 
 			label:GetPropertyChangedSignal('TextColor3'):Connect(function()
 				tintIcon(symbol,label.TextColor3)
 			end)
-			item.MouseEnter:Connect(function() if moving() then twFast(scale,{Scale=1}) end end)
-			item.MouseLeave:Connect(function() twFast(scale,{Scale=item==selected and .92 or .84}) end)
+			item.MouseEnter:Connect(function() if moving() then twFast(scale,{Scale=activeScale+.08}) end end)
+			item.MouseLeave:Connect(function() twFast(scale,{Scale=item==selected and activeScale or idleScale}) end)
 			fit()
 		end
 	end
@@ -1453,8 +1461,8 @@ local function _buildButtonRow(parent: Instance, nextOrder: () -> number, dims: 
 				symbol:SetAttribute('Selected',item==button)
 				if item==button and animate and motionStyle~='Minimal' then
 					symbol.UIScale.Scale=.62
-					tw(symbol.UIScale,Lib:MotionInfo(.26,Enum.EasingStyle.Back),{Scale=.92})
-				else twFast(symbol.UIScale,{Scale=item==button and .92 or .84}) end
+					tw(symbol.UIScale,Lib:MotionInfo(.26,Enum.EasingStyle.Back),{Scale=activeScale})
+				else twFast(symbol.UIScale,{Scale=item==button and activeScale or idleScale}) end
 			end
 			label.Font = item == button and Enum.Font.GothamBold or Enum.Font.GothamMedium
 			if animate then twFast(label,{TextColor3=color}) else label.TextColor3 = color end

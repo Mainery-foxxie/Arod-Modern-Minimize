@@ -40,6 +40,13 @@ return function(lib, gui, userPage)
 		local friends = userPage:FindFirstChild('FriendsView')
 		test(tabs and tabs:FindFirstChild('Profile') and tabs:FindFirstChild('Friends'), 'Profile and Friends tabs')
 		local top=userPage.TabRow
+		test(top.AbsoluteSize.Y==68,'Settings uses the 68px stacked tab bar')
+		for _,b in {top.Left,top.Middle,top.MiddleRight,top.Right} do
+			local icon,label=b.Symbol,b.TextLabel
+			test(icon.AbsolutePosition.Y+icon.AbsoluteSize.Y<label.AbsolutePosition.Y and label.TextFits,'icon above readable label: '..b.Name)
+			test(math.abs(icon.AbsolutePosition.X+icon.AbsoluteSize.X/2-label.AbsolutePosition.X-label.AbsoluteSize.X/2)<1,'centered tab icon: '..b.Name)
+		end
+		test(top.BackgroundTransparency<.15 and top.SelectionBubble.Tint.BackgroundTransparency<.9,'stacked tabs stay distinct over wallpaper')
 		for _,button in {top.Left,top.Middle,top.MiddleRight,top.Right,tabs.Profile,tabs.Friends} do
 			test(button:FindFirstChild('Symbol') and button.Symbol:FindFirstChildOfClass('UIScale'),'animated settings symbol: '..button.Name)
 			test(button.Symbol:GetAttribute('KeepColor') and not button.Symbol:GetAttribute('Tint'),'tab icon follows label color: '..button.Name)
@@ -154,7 +161,8 @@ return function(lib, gui, userPage)
 		test(list.AbsoluteSize.Y>=main.AbsoluteSize.Y and main.AbsolutePosition.Y+main.AbsoluteSize.Y<=sidebar.Footer.AbsolutePosition.Y,'Main fits above the footer at minimum height')
 		frame.Size=size; task.wait()
 		test(math.abs(sidebar.BackgroundTransparency-.9)<.001 and sidebar.BackgroundTransparency==nav.BackgroundTransparency,'sidebar follows initial 10% panel opacity')
-		for _,surface in {top,top.SelectionBubble,tabs,palette.ThemeCategory,palette.Saved,userPage.ProfileHeader.Head,userPage.EditorProfiles.Refresh,userPage.EditorActions.Left} do
+		local topTransparency=top.BackgroundTransparency
+		for _,surface in {tabs,palette.ThemeCategory,palette.Saved,userPage.ProfileHeader.Head,userPage.EditorProfiles.Refresh,userPage.EditorActions.Left} do
 			test(surface.BackgroundTransparency==nav.BackgroundTransparency,'panel opacity on '..surface:GetFullName())
 		end
 		for _,menu in userPage:GetChildren() do
@@ -252,7 +260,7 @@ return function(lib, gui, userPage)
 		end
 		transparencyValue:CaptureFocus(); transparencyValue.Text='45'; transparencyValue:ReleaseFocus(true); task.wait()
 		test(math.abs(frame.BackgroundTransparency-.45)<.02 and math.abs(frame.Backdrop.GroupTransparency-.45)<.02,'GUI transparency fades window and artwork')
-		test(math.abs(top.BackgroundTransparency-.945)<.002 and math.abs(tabs.SelectionBubble.BackgroundTransparency-.945)<.002,'GUI transparency combines with tab opacity')
+		test(math.abs(top.BackgroundTransparency-(1-(1-topTransparency)*.55))<.002 and math.abs(tabs.SelectionBubble.BackgroundTransparency-.945)<.002,'GUI transparency combines with tab opacity')
 		transparencyValue:CaptureFocus(); transparencyValue.Text='100'; transparencyValue:ReleaseFocus(true); task.wait()
 		for _,row in {top,tabs} do
 			local bubble=row.SelectionBubble
@@ -263,7 +271,7 @@ return function(lib, gui, userPage)
 		test(contrast and contrast.Transparency<.5,'tab text keeps a contrasting edge over the world')
 		transparencyValue:CaptureFocus(); transparencyValue.Text='0'; transparencyValue:ReleaseFocus(true); task.wait()
 		test(math.abs(frame.BackgroundTransparency)<.02 and math.abs(frame.Backdrop.GroupTransparency)<.02,'GUI transparency restores window and artwork')
-		test(math.abs(top.BackgroundTransparency-.9)<.002 and top.UIShadow.Transparency<1 and tabs.SelectionBubble.Tint.BackgroundTransparency<1,'restoring transparency restores tab styling')
+		test(math.abs(top.BackgroundTransparency-topTransparency)<.002 and top.UIShadow.Transparency<1 and tabs.SelectionBubble.Tint.BackgroundTransparency<1,'restoring transparency restores tab styling')
 		test(contrast.Transparency==1,'opaque GUI restores plain tab labels')
 		userPage.Appearance.Visible,userPage.Visible=appearanceShown,pageShown
 		local privacy=window.Rows.ShowAccountProfile

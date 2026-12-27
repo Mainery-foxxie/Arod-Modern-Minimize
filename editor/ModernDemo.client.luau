@@ -936,15 +936,18 @@ local function build()
         "User Info",function() switch("User") end,
         "Appearance",function() switch("Appearance") end,
         "JSON Editor",function() switch("Editor") end)
-    tabs:SetIcons({'configs','palette','code','badge'})
+    tabs:SetIcons({'configs','palette','code','badge'},'Stacked')
     local tabRow = tabs.Left.Parent
+    local pad=Instance.new('UIPadding',tabRow)
+    pad.PaddingLeft,pad.PaddingRight=UDim.new(0,3),UDim.new(0,3)
+    pad.PaddingTop,pad.PaddingBottom=UDim.new(0,3),UDim.new(0,3)
     local page = tabRow.Parent
     local frame = page.Parent
     local colors = Library:ThemeColors()
     local touch = uis.PreferredInput == Enum.PreferredInput.Touch
     tabRow.LayoutOrder = -1
     local function fitTabs()
-        local compact = tabRow.AbsoluteSize.X < 392
+        local compact = tabRow.AbsoluteSize.X < 352
         tabs.Middle.TextLabel.Text = compact and 'Style' or 'Appearance'
         tabs.MiddleRight.TextLabel.Text = compact and 'JSON' or 'JSON Editor'
         tabs.Right.TextLabel.Text = compact and 'User' or 'User Info'

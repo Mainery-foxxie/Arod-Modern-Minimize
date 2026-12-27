@@ -1428,7 +1428,7 @@ local function navigation(lib,page,main,configs,tabs,prefs,navigate)
         if group=='Main' then group='Config' end
         local switcher=prefs().NavigationStyle=='Page switcher'
         local labels=prefs().TopBarStyle=='Icon + Label'
-        if page.Visible then frame.PageHeading.Text=names[group] end
+        if page.Visible then frame.PageHeading.Text=if switcher or not labels then names[group] else 'Settings' end
         holder.Visible,tabs.Left.Parent.Visible=switcher and page.Visible,not switcher and page.Visible
         caption.Text,caption.Visible=names[group],labels
         list.Visible,chevron.Rotation=false,0
@@ -1511,11 +1511,13 @@ local function decorate(lib,frame,prefs)
         local opacity=p.PanelOpacity/100
         if tabRows[obj] then
             local visibility=1-p.GuiTransparency/100
-            opacity*=visibility
+            local stacked=obj.Name=='TabRow'
+            opacity=(stacked and .9+.1*opacity or opacity)*visibility
             local bubble=obj.SelectionBubble
             bubble.BackgroundTransparency=1-opacity
-            bubble.Tint.BackgroundTransparency=1-.1*opacity
-            bubble.UIStroke.Transparency=1-.35*visibility
+            bubble.Tint.BackgroundTransparency=1-(stacked and .24 or .1)*opacity
+            bubble.UIStroke.Transparency=1-(stacked and .7 or .35)*visibility
+            if stacked then obj.UIStroke.Transparency=1-.6*visibility end
             local shadow=obj:FindFirstChildOfClass('UIShadow')
             if shadow then shadow.Transparency=1-.45*opacity end
             for _,edge in tabRows[obj] do edge.Transparency=1-.8*(1-visibility)^2 end
@@ -1540,6 +1542,9 @@ local function decorate(lib,frame,prefs)
         if size then
             local h=p['ControlHeight'..size]
             if Input.PreferredInput==Enum.PreferredInput.Touch then h=math.max(h,size=='Small' and 40 or 48) end
+            if obj.Name=='TabRow' then
+                h=if p.TopBarStyle=='Icon + Label' then math.max(64,p.ControlHeightLarge+28) else math.max(44,h)
+            end
             if obj:GetAttribute('ControlSize') then
                 obj.Position=UDim2.new(obj.Position.X.Scale,obj.Position.X.Offset,.5,-math.floor(h/2))
             end
@@ -1572,6 +1577,11 @@ local function decorate(lib,frame,prefs)
         if not obj:IsA('GuiObject') then return end
         local parent=obj.Parent
         if obj.Name=='TabRow' or obj.Name=='UserInfoTabs' then
+            if obj.Name=='TabRow' then
+                obj.BackgroundColor3=lib.UI.Colors.BG
+                obj.SelectionBubble.BackgroundColor3=lib.UI.Colors.BG
+                outline(obj,lib.UI.Colors.BORDER)
+            end
             local edges={}
             for _,button in obj:GetChildren() do
                 if button:IsA('TextButton') then
@@ -1602,6 +1612,10 @@ local function decorate(lib,frame,prefs)
     end)
     frame.Destroying:Connect(function() added:Disconnect() end)
     return function(key)
+        if key=='TopBarStyle' then
+            for row in tabRows do sizeControl(row) end
+            return
+        end
         if key=='GuiTransparency' then
             for row in tabRows do stylePanel(row) end
             return
@@ -3099,7 +3113,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         if not key or key=='NavbarPosition' or key=='NavigationStyle' or key=='TopBarStyle' or key=='ShowNavigationArrows' then refreshNav() end
         if not key or key=='InterfaceGrid' or key:match('^Background') or key=='EnableAnimations' or key=='WindowCornerRadius' or key=='GuiTransparency'
             or key=='WindowOpacity' or key=='SolidWhenFocused' or key=='PauseWhileTyping' or key=='PauseWhenUnfocused' then applyBackdrop(key) end
-        if decorateAll and (not key or key=='GuiTransparency' or key=='PanelOpacity' or key=='PanelDepth' or key=='AppFont' or key=='ColorfulIcons' or key=='IconColorShift' or key:match('^ControlHeight') or key:match('^Radius')) then decorateAll(key) end
+        if decorateAll and (not key or key=='TopBarStyle' or key=='GuiTransparency' or key=='PanelOpacity' or key=='PanelDepth' or key=='AppFont' or key=='ColorfulIcons' or key=='IconColorShift' or key:match('^ControlHeight') or key:match('^Radius')) then decorateAll(key) end
     end
     return ref
 end

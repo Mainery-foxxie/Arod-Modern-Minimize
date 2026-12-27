@@ -1387,7 +1387,10 @@ local function _buildButtonRow(parent: Instance, nextOrder: () -> number, dims: 
 		table.insert(items,3,pair.MiddleRight)
 	end
 	local bubble, selected, slide
-	function pair:SetIcons(names)
+	local idleScale,activeScale=.84,.92
+	function pair:SetIcons(names,layout)
+		local above=layout=='Stacked'
+		if above then idleScale,activeScale=1.06,1.14 end
 		for i,item in items do
 			local label=item.TextLabel
 			local symbol=modernIcon(item,names[i],0,label.TextColor3)
@@ -1395,8 +1398,13 @@ local function _buildButtonRow(parent: Instance, nextOrder: () -> number, dims: 
 			label.AnchorPoint,symbol.AnchorPoint=Vector2.new(.5,.5),Vector2.new(.5,.5)
 			label.UITextSizeConstraint.MinTextSize,label.UITextSizeConstraint.MaxTextSize=10,13
 			local scale=Instance.new('UIScale',symbol)
-			scale.Scale=.84
+			scale.Scale=idleScale
 			local function fit()
+				if above then
+					label.Size,label.Position=UDim2.new(1,-6,0,17),UDim2.new(.5,0,.5,13)
+					symbol.Position=UDim2.new(.5,0,.5,label.Visible and -11 or 0)
+					return
+				end
 				local stacked=item.AbsoluteSize.X<96 and item.AbsoluteSize.Y>=36
 				label.Size=UDim2.new(1,stacked and -8 or -32,0,16)
 				label.Position=stacked and UDim2.new(.5,0,.5,9) or UDim2.new(.5,11,.5,0)
@@ -1409,8 +1417,8 @@ local function _buildButtonRow(parent: Instance, nextOrder: () -> number, dims: 
 			label:GetPropertyChangedSignal('TextColor3'):Connect(function()
 				tintIcon(symbol,label.TextColor3)
 			end)
-			item.MouseEnter:Connect(function() if moving() then twFast(scale,{Scale=1}) end end)
-			item.MouseLeave:Connect(function() twFast(scale,{Scale=item==selected and .92 or .84}) end)
+			item.MouseEnter:Connect(function() if moving() then twFast(scale,{Scale=activeScale+.08}) end end)
+			item.MouseLeave:Connect(function() twFast(scale,{Scale=item==selected and activeScale or idleScale}) end)
 			fit()
 		end
 	end
@@ -1457,8 +1465,8 @@ local function _buildButtonRow(parent: Instance, nextOrder: () -> number, dims: 
 				symbol:SetAttribute('Selected',item==button)
 				if item==button and animate and motionStyle~='Minimal' then
 					symbol.UIScale.Scale=.62
-					tw(symbol.UIScale,Lib:MotionInfo(.26,Enum.EasingStyle.Back),{Scale=.92})
-				else twFast(symbol.UIScale,{Scale=item==button and .92 or .84}) end
+					tw(symbol.UIScale,Lib:MotionInfo(.26,Enum.EasingStyle.Back),{Scale=activeScale})
+				else twFast(symbol.UIScale,{Scale=item==button and activeScale or idleScale}) end
 			end
 			label.Font = item == button and Enum.Font.GothamBold or Enum.Font.GothamMedium
 			if animate then twFast(label,{TextColor3=color}) else label.TextColor3 = color end
@@ -26456,7 +26464,7 @@ local function navigation(lib,page,main,configs,tabs,prefs,navigate)
         if group=='Main' then group='Config' end
         local switcher=prefs().NavigationStyle=='Page switcher'
         local labels=prefs().TopBarStyle=='Icon + Label'
-        if page.Visible then frame.PageHeading.Text=names[group] end
+        if page.Visible then frame.PageHeading.Text=if switcher or not labels then names[group] else 'Settings' end
         holder.Visible,tabs.Left.Parent.Visible=switcher and page.Visible,not switcher and page.Visible
         caption.Text,caption.Visible=names[group],labels
         list.Visible,chevron.Rotation=false,0
@@ -26539,11 +26547,13 @@ local function decorate(lib,frame,prefs)
         local opacity=p.PanelOpacity/100
         if tabRows[obj] then
             local visibility=1-p.GuiTransparency/100
-            opacity*=visibility
+            local stacked=obj.Name=='TabRow'
+            opacity=(stacked and .9+.1*opacity or opacity)*visibility
             local bubble=obj.SelectionBubble
             bubble.BackgroundTransparency=1-opacity
-            bubble.Tint.BackgroundTransparency=1-.1*opacity
-            bubble.UIStroke.Transparency=1-.35*visibility
+            bubble.Tint.BackgroundTransparency=1-(stacked and .24 or .1)*opacity
+            bubble.UIStroke.Transparency=1-(stacked and .7 or .35)*visibility
+            if stacked then obj.UIStroke.Transparency=1-.6*visibility end
             local shadow=obj:FindFirstChildOfClass('UIShadow')
             if shadow then shadow.Transparency=1-.45*opacity end
             for _,edge in tabRows[obj] do edge.Transparency=1-.8*(1-visibility)^2 end
@@ -26568,6 +26578,9 @@ local function decorate(lib,frame,prefs)
         if size then
             local h=p['ControlHeight'..size]
             if Input.PreferredInput==Enum.PreferredInput.Touch then h=math.max(h,size=='Small' and 40 or 48) end
+            if obj.Name=='TabRow' then
+                h=if p.TopBarStyle=='Icon + Label' then math.max(64,p.ControlHeightLarge+28) else math.max(44,h)
+            end
             if obj:GetAttribute('ControlSize') then
                 obj.Position=UDim2.new(obj.Position.X.Scale,obj.Position.X.Offset,.5,-math.floor(h/2))
             end
@@ -26600,6 +26613,11 @@ local function decorate(lib,frame,prefs)
         if not obj:IsA('GuiObject') then return end
         local parent=obj.Parent
         if obj.Name=='TabRow' or obj.Name=='UserInfoTabs' then
+            if obj.Name=='TabRow' then
+                obj.BackgroundColor3=lib.UI.Colors.BG
+                obj.SelectionBubble.BackgroundColor3=lib.UI.Colors.BG
+                outline(obj,lib.UI.Colors.BORDER)
+            end
             local edges={}
             for _,button in obj:GetChildren() do
                 if button:IsA('TextButton') then
@@ -26630,6 +26648,10 @@ local function decorate(lib,frame,prefs)
     end)
     frame.Destroying:Connect(function() added:Disconnect() end)
     return function(key)
+        if key=='TopBarStyle' then
+            for row in tabRows do sizeControl(row) end
+            return
+        end
         if key=='GuiTransparency' then
             for row in tabRows do stylePanel(row) end
             return
@@ -28127,7 +28149,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         if not key or key=='NavbarPosition' or key=='NavigationStyle' or key=='TopBarStyle' or key=='ShowNavigationArrows' then refreshNav() end
         if not key or key=='InterfaceGrid' or key:match('^Background') or key=='EnableAnimations' or key=='WindowCornerRadius' or key=='GuiTransparency'
             or key=='WindowOpacity' or key=='SolidWhenFocused' or key=='PauseWhileTyping' or key=='PauseWhenUnfocused' then applyBackdrop(key) end
-        if decorateAll and (not key or key=='GuiTransparency' or key=='PanelOpacity' or key=='PanelDepth' or key=='AppFont' or key=='ColorfulIcons' or key=='IconColorShift' or key:match('^ControlHeight') or key:match('^Radius')) then decorateAll(key) end
+        if decorateAll and (not key or key=='TopBarStyle' or key=='GuiTransparency' or key=='PanelOpacity' or key=='PanelDepth' or key=='AppFont' or key=='ColorfulIcons' or key=='IconColorShift' or key:match('^ControlHeight') or key:match('^Radius')) then decorateAll(key) end
     end
     return ref
 end
@@ -29073,15 +29095,18 @@ local function build()
         "User Info",function() switch("User") end,
         "Appearance",function() switch("Appearance") end,
         "JSON Editor",function() switch("Editor") end)
-    tabs:SetIcons({'configs','palette','code','badge'})
+    tabs:SetIcons({'configs','palette','code','badge'},'Stacked')
     local tabRow = tabs.Left.Parent
+    local pad=Instance.new('UIPadding',tabRow)
+    pad.PaddingLeft,pad.PaddingRight=UDim.new(0,3),UDim.new(0,3)
+    pad.PaddingTop,pad.PaddingBottom=UDim.new(0,3),UDim.new(0,3)
     local page = tabRow.Parent
     local frame = page.Parent
     local colors = Library:ThemeColors()
     local touch = uis.PreferredInput == Enum.PreferredInput.Touch
     tabRow.LayoutOrder = -1
     local function fitTabs()
-        local compact = tabRow.AbsoluteSize.X < 392
+        local compact = tabRow.AbsoluteSize.X < 352
         tabs.Middle.TextLabel.Text = compact and 'Style' or 'Appearance'
         tabs.MiddleRight.TextLabel.Text = compact and 'JSON' or 'JSON Editor'
         tabs.Right.TextLabel.Text = compact and 'User' or 'User Info'
