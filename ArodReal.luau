@@ -25875,6 +25875,7 @@ local function musicPlayer(frame,lib,prefs,status,transport,mini)
         for _,track in p.MusicLibrary do if track.id==p.MusicTrack then name=track.name;break end end
         transport.Visible=name~=nil
         transport.Toggle.Text=wanted and 'Pause' or 'Play'
+        transport.Toggle.MusicIcon.Image=lib.Icons.GetIcon(wanted and 'lucide:pause' or 'lucide:play')
         mini.Toggle.Text=transport.Toggle.Text
         mini.Visible=name~=nil and frame.TitleBar:GetAttribute('Compact')==true
         if not name then
@@ -27098,11 +27099,32 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local refreshMusic
     do
         local music=section('Music','Music')
+        local function musicAction(b,icon,highlight)
+            local color=highlight and colors.ACCENT or colors.TEXT
+            b.Font,b.TextSize=Enum.Font.GothamMedium,13
+            b.BackgroundColor3=highlight and colors.ACCENT_DIM or colors.SURFACE2
+            local edge=outline(b,highlight and colors.ACCENT or colors.BORDER,1)
+            edge.Transparency=.4
+            local image=make(b,'ImageLabel','MusicIcon',UDim2.new(),offset(17,17))
+            image.Image,image.ImageColor3=lib.Icons.GetIcon('lucide:'..icon),color
+            local pad=Instance.new('UIPadding',b)
+            local function fit()
+                local wide=b.AbsoluteSize.X>=104
+                image.Visible=wide
+                pad.PaddingLeft=UDim.new(0,wide and image.IsLoaded and 24 or 0)
+                image.Position=UDim2.new(.5,-24-math.ceil(b.TextBounds.X/2),.5,-9)
+            end
+            image:GetPropertyChangedSignal('IsLoaded'):Connect(fit)
+            b:GetPropertyChangedSignal('AbsoluteSize'):Connect(fit)
+            b:GetPropertyChangedSignal('TextBounds'):Connect(fit)
+            fit()
+            b.MouseEnter:Connect(function() ui.Tween(edge,'Fast',{Transparency=0}) end)
+            b.MouseLeave:Connect(function() ui.Tween(edge,'Fast',{Transparency=.4}) end)
+        end
         local source=row(music,'Source',56)
         local mode=button(source,'Mode','',offset(8,6),offset(90,44))
-        local choose=button(source,'Choose','+  Choose file',offset(104,6),UDim2.new(1,-112,0,44))
-        choose.BackgroundTransparency=1
-        choose.TextXAlignment=Enum.TextXAlignment.Left
+        local choose=button(source,'Choose','Choose track',offset(106,6),UDim2.new(1,-114,0,44))
+        musicAction(choose,'folder-open',true)
         local url=field(source,'URL',ui.WebMedia and 'Audio URL or ID' or 'Roblox audio URL or ID',offset(104,6),UDim2.new(1,-170,0,44))
         local add=button(source,'Add','Add',UDim2.new(1,-62,0,6),offset(54,44))
         add:SetAttribute('PanelFill',true)
@@ -27112,9 +27134,9 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         local inset=Instance.new('UIPadding',status)
         inset.PaddingLeft,inset.PaddingRight=UDim.new(0,12),UDim.new(0,10)
         local transport=row(music,'Transport',48)
-        button(transport,'Toggle','Play',offset(8,0),UDim2.new(.5,-11,0,44)):SetAttribute('PanelFill',true)
+        musicAction(button(transport,'Toggle','Play',offset(8,0),UDim2.new(.5,-12,0,44)),'play',true)
         local remove=button(transport,'Remove','Remove',UDim2.new(.5,3,0,0),UDim2.new(.5,-11,0,44))
-        remove:SetAttribute('PanelFill',true)
+        musicAction(remove,'trash-2',false)
         local skip=row(music,'Playback',48)
         local mini=make(frame.TitleBar,'Frame','MiniPlayer',UDim2.new(),offset(132,32))
         mini.AnchorPoint,mini.Visible,mini.ZIndex=Vector2.new(0,.5),false,14
@@ -27161,7 +27183,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
                 local id=pickTrack(state.MusicLibrary,state.MusicTrack,i-2)
                 if id then selectTrack(id) end
             end
-            button(skip,caption,caption,UDim2.new((i-1)/3,6,0,0),UDim2.new(1/3,-12,0,44),skipTrack)
+            local b=button(skip,caption,caption,UDim2.new((i-1)/3,8-(i-1)*8/3,0,0),UDim2.new(1/3,-32/3,0,44),skipTrack)
+            musicAction(b,({'skip-back','shuffle','skip-forward'})[i],false)
             if i~=2 then button(mini,caption,i==1 and '‹' or '›',offset(i==1 and 0 or 96,0),offset(32,32),skipTrack).ZIndex=15 end
         end
         local empty=text(list,'Empty','No matching tracks',UDim2.new(),UDim2.new(1,0,0,36),colors.TEXT_DIM,12)

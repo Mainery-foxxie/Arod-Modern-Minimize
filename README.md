@@ -80,9 +80,9 @@ The full demo includes the theme gallery, animated wallpaper, JSON editor, Music
 
 Use **Previous** and **Next** to move through the library. **Shuffle** picks another track once. The selected track repeats. Minimize the window to keep Previous, Play/Pause and Next in the title bar.
 
-In **File → Choose file**, search by name or tap a star to mark a favorite. **Favorites** filters the list. Export your control profile to save your stars.
+In **File → Choose track**, search by name or tap a star to mark a favorite. **Favorites** filters the list. Export your control profile to save your stars.
 
-Select **URL**, paste a Roblox audio asset ID or a Creator Store audio link that your experience has permission to play, and choose **Add**. Switch to **File → Choose file** to select from up to eight tracks in the current profile. Play, pause and remove act on the selected entry. Export the profile to keep the library between sessions. The demo contains no songs.
+Select **URL**, paste a Roblox audio asset ID or a Creator Store audio link that your experience has permission to play, and choose **Add**. Switch to **File → Choose track** to select from up to eight tracks in the current profile. Play, pause and remove act on the selected entry. Export the profile to keep the library between sessions. The demo contains no songs.
 
 Music starts at 50% volume. **Only When Focused** pauses playback when Roblox loses focus. **Titlebar Visualizer** shows four bars based on the current track. Disabling animations or enabling reduced motion turns off the moving bars.
 

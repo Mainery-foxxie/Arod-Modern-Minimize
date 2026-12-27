@@ -75,6 +75,9 @@ return function(lib, gui, userPage)
 			local controls=music.Rows
 			local source=controls.Source
 			test(source.Mode.Value.Text=='File' and source.Choose.Visible and not source.URL.Visible and not source.Add.Visible,'music starts in file mode')
+			for _,button in {source.Choose,controls.Playback.Previous,controls.Playback.Shuffle,controls.Playback.Next,controls.Transport.Toggle,controls.Transport:FindFirstChild('Remove')} do
+				test(button.Size.Y.Offset>=44 and button:FindFirstChild('MusicIcon') and button.MusicIcon.Image~='' and button:FindFirstChildOfClass('UIStroke'),'music action has an icon, border and touch target: '..button.Name)
+			end
 			test(controls.Status.Text=='No music added yet.' and not title.MusicVisualizer.Visible and not frame:FindFirstChild('MusicPlayer'),'no player, bars or song on first open')
 			test(controls.MusicVolume.Control.Value.Text=='50%' and controls.MusicOnlyFocused.SwitchTrack.Thumb.Position.X.Scale==0 and controls.MusicTitlebarVisualizer.SwitchTrack.Thumb.Position.X.Scale==1,'music preference defaults')
 			local musicPrefs=game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).preferences
@@ -96,7 +99,7 @@ return function(lib, gui, userPage)
 		test(gallery:FindFirstChild('Theme') and gallery.Theme:FindFirstChild('Preview') and not gallery.Theme.Visible,'theme artwork is available only for illustrated presets')
 		local mirko=palette['MIRKO KING'].Banner
 		test(mirko.ImageRectOffset==Vector2.new(0,60) and mirko.ImageRectSize==Vector2.new(180,60),'MIRKO KING uses its own banner region')
-		test(gallery.None.Checkmark.Visible and not frame.Backdrop.Visible and frame.BackgroundColor3==Color3.new(0,0,0),'solid black editor background')
+		test(gallery.None.Checkmark.Visible and not frame.Backdrop.Visible and frame.BackgroundColor3:ToHex()=='000000','solid black editor background')
 		local controlsJSON=game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text)
 		test(not controlsJSON.appearance and not controlsJSON.theme and not controlsJSON.icon and not controlsJSON.savedIcons,'controls exclude themes and icons')
 		test(not title.MiniPlayer.Visible and not userPage.Appearance.Music.Rows.Playback.Visible,'empty library hides playback buttons')
@@ -769,7 +772,7 @@ return function(lib, gui, userPage)
 	test(cfg:CreateManager(legacy,{icons=false})~=nil,'manager')
 	L:Start(); task.wait(0.45)
 	local modern = windows[1].frame
-	test(modern.BackgroundTransparency>0 and modern.BackgroundTransparency<0.2,'subtle window transparency')
+	test(modern.BackgroundTransparency==0,'modern window starts opaque')
 	local switches=0
 	for _,track in gui:GetDescendants() do
 		if track.Name=='SwitchTrack' then
