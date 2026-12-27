@@ -14,7 +14,7 @@ One client-side Luau library with two window layouts. **Modern** uses a resizabl
 In Real, paste this example to build your own window. The URL pins the library to a specific commit. Only run remote code you trust. In Roblox Studio, use [the ModuleScript setup](#use-the-standalone-library-in-studio) and keep the same window code.
 
 ```luau
-local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/335c0ccb2b0abb8177f772aaa42bc5f0b79c2517/Arod.luau')))()
+local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/dbdfd485a7c4ffba26fd9b8a1df3b486ce4e00f2/Arod.luau')))()
 local Window = Library:CreateWindow({Title = 'Arod', Icon = 'orbit', Settings = true})
 local Main = Window:CreateFolder('Main', 'house')
 
@@ -38,6 +38,8 @@ Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`,
 **Copy username**, **Copy ID** and **Copy JSON** use `setclipboard`. Saved and exported files can contain media links, including query strings. Remove private links before sharing a file.
 
 Use the arrow next to **×** to shrink the Modern window to a draggable bar. Use the arrow to restore your previous window size, or press **×** to close from either size. Tap the floating orbit logo to reopen Arod.
+
+Open **Settings** to switch between **Config**, **Appearance**, **JSON Editor** and **User Info**. Icons sit above the labels. Below 352 pixels, the last three labels shorten to **Style**, **JSON** and **User**. **Appearance → Navigation** also offers an icon-only bar and a page switcher.
 
 Click **General** on Main or a section heading in **Appearance** to fold its controls. Search opens the section containing the result. Hover over **Notifications** to try the tooltip.
 
