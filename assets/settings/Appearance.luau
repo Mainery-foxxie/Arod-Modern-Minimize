@@ -1429,7 +1429,10 @@ local function navigation(lib,page,main,configs,tabs,prefs,navigate)
         local switcher=prefs().NavigationStyle=='Page switcher'
         local labels=prefs().TopBarStyle=='Icon + Label'
         if page.Visible then frame.PageHeading.Text=if switcher or not labels then names[group] else 'Settings' end
-        holder.Visible,tabs.Left.Parent.Visible=switcher and page.Visible,not switcher and page.Visible
+        local bar=tabs.Left.Parent
+        holder.Visible,bar.Visible=switcher and page.Visible,not switcher and page.Visible
+        local inset=UDim.new(0,labels and 3 or 0)
+        bar.UIPadding.PaddingTop,bar.UIPadding.PaddingBottom=inset,inset
         caption.Text,caption.Visible=names[group],labels
         list.Visible,chevron.Rotation=false,0
         if head:FindFirstChild('Symbol') then head.Symbol:Destroy() end
@@ -1512,7 +1515,12 @@ local function decorate(lib,frame,prefs)
         if tabRows[obj] then
             local visibility=1-p.GuiTransparency/100
             local stacked=obj.Name=='TabRow'
-            opacity=(stacked and .9+.1*opacity or opacity)*visibility
+            if stacked then
+                -- Fade to zero below the default; keep the labels legible over wallpaper above it.
+                local strength=math.min(1,p.PanelOpacity/defaults.PanelOpacity)
+                opacity=.9*strength+.1*opacity
+            end
+            opacity*=visibility
             local bubble=obj.SelectionBubble
             bubble.BackgroundTransparency=1-opacity
             bubble.Tint.BackgroundTransparency=1-(stacked and .24 or .1)*opacity

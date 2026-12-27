@@ -100,7 +100,11 @@ return function(lib, gui, userPage)
 		test(background.Parent.Size.Y.Offset==background.Parent.Heading.Size.Y.Offset+background.UIListLayout.AbsoluteContentSize.Y,'expanded section measures visible rows')
 		local icons=userPage.IconSection
 		test(icons.Heading.Size.Y.Offset>=44 and icons.Heading.BackgroundTransparency==1 and icons.Heading.Text=='CUSTOM ICON','minimal section title with full hit area')
-		test(icons.Heading.Arrow.Position.X.Scale==0 and icons.Heading.Divider.Position.X.Offset>icons.Heading.TextBounds.X,'left chevron and divider after title')
+		for _,h in userPage:GetDescendants() do
+			if h.Name=='Heading' and h:FindFirstChild('Divider') then
+				test(h.Arrow.Position.X.Scale==0 and h.Divider.Position.X.Offset>h.TextBounds.X,'left chevron and divider after title: '..h.Text)
+			end
+		end
 		test(icons.Rows.CustomIcon.Preview and icons.Rows.SavedIcons and icons.Rows.ButtonRow and icons.Rows:FindFirstChildWhichIsA('TextBox',true),'icon controls share one section')
 		local iconRows=icons.Rows
 		test(iconRows.CustomIcon.BackgroundTransparency==1 and not iconRows.SavedIcons.Visible and not iconRows.TextLabel.Visible,'preview uses the panel surface with no empty rows')
@@ -245,6 +249,10 @@ return function(lib, gui, userPage)
 			set(background.WindowOpacity,65)
 			test(math.abs(frame.GroupTransparency-.35)<.001 and frame.Backdrop.GroupTransparency==0,'window opacity is independent of GUI transparency')
 			set(background.WindowOpacity,100)
+			set(background.PanelOpacity,0)
+			test(top.BackgroundTransparency==1 and top.SelectionBubble.BackgroundTransparency==1 and top.SelectionBubble.Tint.BackgroundTransparency==1,'zero panel opacity clears Settings tab fills')
+			set(background.PanelOpacity,10)
+			test(math.abs(top.BackgroundTransparency-topTransparency)<.002,'restoring panel opacity restores the Settings bar')
 			set(background.PanelDepth,125)
 			test(userPage.Appearance.Customization.Rows.LayoutOptions.PanelDepth.Control.Value.Text=='125%' and math.abs(background.Depth.BlurRadius.Offset-3.75)<1,'panel depth synchronizes both controls')
 			set(background.PanelDepth,115)

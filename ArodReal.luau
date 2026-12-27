@@ -2621,10 +2621,15 @@ local function buildSection(parent,name,caption,order,target,inset)
 	divider.Name,divider.BorderSizePixel='Divider',0
 	divider.BackgroundColor3,divider.BackgroundTransparency=T.TEXT,.72
 	local function fitDivider()
-		local start=math.ceil(heading.TextBounds.X)+14
+		local width=heading.TextBounds.X
+		-- Hidden tabs can report zero text bounds on their first layout.
+		if width==0 and heading.Font~=Enum.Font.Unknown then
+			width=TextService:GetTextSize(heading.Text,heading.TextSize,heading.Font,Vector2.new(10000,headerHeight)).X
+		end
+		local start=math.ceil(width)+14
 		divider.Position=UDim2.new(0,start,.5,0)
 		divider.Size=UDim2.new(1,-start,0,1)
-		divider.Visible=heading.AbsoluteSize.X>=start+54
+		divider.Visible=width>0 and heading.AbsoluteSize.X>=start+54
 	end
 	heading:GetPropertyChangedSignal('TextBounds'):Connect(fitDivider)
 	heading:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitDivider)
@@ -26465,7 +26470,10 @@ local function navigation(lib,page,main,configs,tabs,prefs,navigate)
         local switcher=prefs().NavigationStyle=='Page switcher'
         local labels=prefs().TopBarStyle=='Icon + Label'
         if page.Visible then frame.PageHeading.Text=if switcher or not labels then names[group] else 'Settings' end
-        holder.Visible,tabs.Left.Parent.Visible=switcher and page.Visible,not switcher and page.Visible
+        local bar=tabs.Left.Parent
+        holder.Visible,bar.Visible=switcher and page.Visible,not switcher and page.Visible
+        local inset=UDim.new(0,labels and 3 or 0)
+        bar.UIPadding.PaddingTop,bar.UIPadding.PaddingBottom=inset,inset
         caption.Text,caption.Visible=names[group],labels
         list.Visible,chevron.Rotation=false,0
         if head:FindFirstChild('Symbol') then head.Symbol:Destroy() end
@@ -26548,7 +26556,12 @@ local function decorate(lib,frame,prefs)
         if tabRows[obj] then
             local visibility=1-p.GuiTransparency/100
             local stacked=obj.Name=='TabRow'
-            opacity=(stacked and .9+.1*opacity or opacity)*visibility
+            if stacked then
+                -- Fade to zero below the default; keep the labels legible over wallpaper above it.
+                local strength=math.min(1,p.PanelOpacity/defaults.PanelOpacity)
+                opacity=.9*strength+.1*opacity
+            end
+            opacity*=visibility
             local bubble=obj.SelectionBubble
             bubble.BackgroundTransparency=1-opacity
             bubble.Tint.BackgroundTransparency=1-(stacked and .24 or .1)*opacity
@@ -29099,7 +29112,6 @@ local function build()
     local tabRow = tabs.Left.Parent
     local pad=Instance.new('UIPadding',tabRow)
     pad.PaddingLeft,pad.PaddingRight=UDim.new(0,3),UDim.new(0,3)
-    pad.PaddingTop,pad.PaddingBottom=UDim.new(0,3),UDim.new(0,3)
     local page = tabRow.Parent
     local frame = page.Parent
     local colors = Library:ThemeColors()

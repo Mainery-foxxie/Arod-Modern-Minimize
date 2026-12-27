@@ -2617,10 +2617,15 @@ local function buildSection(parent,name,caption,order,target,inset)
 	divider.Name,divider.BorderSizePixel='Divider',0
 	divider.BackgroundColor3,divider.BackgroundTransparency=T.TEXT,.72
 	local function fitDivider()
-		local start=math.ceil(heading.TextBounds.X)+14
+		local width=heading.TextBounds.X
+		-- Hidden tabs can report zero text bounds on their first layout.
+		if width==0 and heading.Font~=Enum.Font.Unknown then
+			width=TextService:GetTextSize(heading.Text,heading.TextSize,heading.Font,Vector2.new(10000,headerHeight)).X
+		end
+		local start=math.ceil(width)+14
 		divider.Position=UDim2.new(0,start,.5,0)
 		divider.Size=UDim2.new(1,-start,0,1)
-		divider.Visible=heading.AbsoluteSize.X>=start+54
+		divider.Visible=width>0 and heading.AbsoluteSize.X>=start+54
 	end
 	heading:GetPropertyChangedSignal('TextBounds'):Connect(fitDivider)
 	heading:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitDivider)

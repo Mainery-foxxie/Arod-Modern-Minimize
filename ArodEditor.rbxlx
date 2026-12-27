@@ -2617,10 +2617,15 @@ local function buildSection(parent,name,caption,order,target,inset)
 	divider.Name,divider.BorderSizePixel='Divider',0
 	divider.BackgroundColor3,divider.BackgroundTransparency=T.TEXT,.72
 	local function fitDivider()
-		local start=math.ceil(heading.TextBounds.X)+14
+		local width=heading.TextBounds.X
+		-- Hidden tabs can report zero text bounds on their first layout.
+		if width==0 and heading.Font~=Enum.Font.Unknown then
+			width=TextService:GetTextSize(heading.Text,heading.TextSize,heading.Font,Vector2.new(10000,headerHeight)).X
+		end
+		local start=math.ceil(width)+14
 		divider.Position=UDim2.new(0,start,.5,0)
 		divider.Size=UDim2.new(1,-start,0,1)
-		divider.Visible=heading.AbsoluteSize.X&gt;=start+54
+		divider.Visible=width&gt;0 and heading.AbsoluteSize.X&gt;=start+54
 	end
 	heading:GetPropertyChangedSignal('TextBounds'):Connect(fitDivider)
 	heading:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitDivider)
@@ -24762,7 +24767,11 @@ return function(lib, gui, userPage)
 		test(background.Parent.Size.Y.Offset==background.Parent.Heading.Size.Y.Offset+background.UIListLayout.AbsoluteContentSize.Y,'expanded section measures visible rows')
 		local icons=userPage.IconSection
 		test(icons.Heading.Size.Y.Offset&gt;=44 and icons.Heading.BackgroundTransparency==1 and icons.Heading.Text=='CUSTOM ICON','minimal section title with full hit area')
-		test(icons.Heading.Arrow.Position.X.Scale==0 and icons.Heading.Divider.Position.X.Offset&gt;icons.Heading.TextBounds.X,'left chevron and divider after title')
+		for _,h in userPage:GetDescendants() do
+			if h.Name=='Heading' and h:FindFirstChild('Divider') then
+				test(h.Arrow.Position.X.Scale==0 and h.Divider.Position.X.Offset&gt;h.TextBounds.X,'left chevron and divider after title: '..h.Text)
+			end
+		end
 		test(icons.Rows.CustomIcon.Preview and icons.Rows.SavedIcons and icons.Rows.ButtonRow and icons.Rows:FindFirstChildWhichIsA('TextBox',true),'icon controls share one section')
 		local iconRows=icons.Rows
 		test(iconRows.CustomIcon.BackgroundTransparency==1 and not iconRows.SavedIcons.Visible and not iconRows.TextLabel.Visible,'preview uses the panel surface with no empty rows')
@@ -24907,6 +24916,10 @@ return function(lib, gui, userPage)
 			set(background.WindowOpacity,65)
 			test(math.abs(frame.GroupTransparency-.35)&lt;.001 and frame.Backdrop.GroupTransparency==0,'window opacity is independent of GUI transparency')
 			set(background.WindowOpacity,100)
+			set(background.PanelOpacity,0)
+			test(top.BackgroundTransparency==1 and top.SelectionBubble.BackgroundTransparency==1 and top.SelectionBubble.Tint.BackgroundTransparency==1,'zero panel opacity clears Settings tab fills')
+			set(background.PanelOpacity,10)
+			test(math.abs(top.BackgroundTransparency-topTransparency)&lt;.002,'restoring panel opacity restores the Settings bar')
 			set(background.PanelDepth,125)
 			test(userPage.Appearance.Customization.Rows.LayoutOptions.PanelDepth.Control.Value.Text=='125%' and math.abs(background.Depth.BlurRadius.Offset-3.75)&lt;1,'panel depth synchronizes both controls')
 			set(background.PanelDepth,115)
@@ -26624,7 +26637,6 @@ local function build()
     local tabRow = tabs.Left.Parent
     local pad=Instance.new('UIPadding',tabRow)
     pad.PaddingLeft,pad.PaddingRight=UDim.new(0,3),UDim.new(0,3)
-    pad.PaddingTop,pad.PaddingBottom=UDim.new(0,3),UDim.new(0,3)
     local page = tabRow.Parent
     local frame = page.Parent
     local colors = Library:ThemeColors()
@@ -29615,10 +29627,15 @@ local function buildSection(parent,name,caption,order,target,inset)
 	divider.Name,divider.BorderSizePixel='Divider',0
 	divider.BackgroundColor3,divider.BackgroundTransparency=T.TEXT,.72
 	local function fitDivider()
-		local start=math.ceil(heading.TextBounds.X)+14
+		local width=heading.TextBounds.X
+		-- Hidden tabs can report zero text bounds on their first layout.
+		if width==0 and heading.Font~=Enum.Font.Unknown then
+			width=TextService:GetTextSize(heading.Text,heading.TextSize,heading.Font,Vector2.new(10000,headerHeight)).X
+		end
+		local start=math.ceil(width)+14
 		divider.Position=UDim2.new(0,start,.5,0)
 		divider.Size=UDim2.new(1,-start,0,1)
-		divider.Visible=heading.AbsoluteSize.X&gt;=start+54
+		divider.Visible=width&gt;0 and heading.AbsoluteSize.X&gt;=start+54
 	end
 	heading:GetPropertyChangedSignal('TextBounds'):Connect(fitDivider)
 	heading:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitDivider)
@@ -53171,7 +53188,10 @@ local function navigation(lib,page,main,configs,tabs,prefs,navigate)
         local switcher=prefs().NavigationStyle=='Page switcher'
         local labels=prefs().TopBarStyle=='Icon + Label'
         if page.Visible then frame.PageHeading.Text=if switcher or not labels then names[group] else 'Settings' end
-        holder.Visible,tabs.Left.Parent.Visible=switcher and page.Visible,not switcher and page.Visible
+        local bar=tabs.Left.Parent
+        holder.Visible,bar.Visible=switcher and page.Visible,not switcher and page.Visible
+        local inset=UDim.new(0,labels and 3 or 0)
+        bar.UIPadding.PaddingTop,bar.UIPadding.PaddingBottom=inset,inset
         caption.Text,caption.Visible=names[group],labels
         list.Visible,chevron.Rotation=false,0
         if head:FindFirstChild('Symbol') then head.Symbol:Destroy() end
@@ -53254,7 +53274,12 @@ local function decorate(lib,frame,prefs)
         if tabRows[obj] then
             local visibility=1-p.GuiTransparency/100
             local stacked=obj.Name=='TabRow'
-            opacity=(stacked and .9+.1*opacity or opacity)*visibility
+            if stacked then
+                -- Fade to zero below the default; keep the labels legible over wallpaper above it.
+                local strength=math.min(1,p.PanelOpacity/defaults.PanelOpacity)
+                opacity=.9*strength+.1*opacity
+            end
+            opacity*=visibility
             local bubble=obj.SelectionBubble
             bubble.BackgroundTransparency=1-opacity
             bubble.Tint.BackgroundTransparency=1-(stacked and .24 or .1)*opacity

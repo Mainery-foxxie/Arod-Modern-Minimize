@@ -12,6 +12,17 @@ return function(lib, marker)
     assert(type(controls.notifications)=='boolean' and type(controls.volume)=='number','Missing controls')
     assert(type(controls.preferences)=='table' and controls.preferences.Background==nil,'Invalid control preferences')
     local bar=page.Parent.TitleBar
+    local top=page.TabRow
+    if top.Visible then
+        for _,b in {top.Left,top.Middle,top.MiddleRight,top.Right} do
+            assert(b.AbsoluteSize.Y>=44,'Settings tab hit area is too short')
+            if b.TextLabel.Visible then
+                assert(b.TextLabel.TextFits and b.Symbol.AbsolutePosition.Y+b.Symbol.AbsoluteSize.Y<b.TextLabel.AbsolutePosition.Y,'Stacked tab label clipped')
+            else
+                assert(b.Symbol.Position.Y==UDim.new(.5,0),'Icon-only tab is off center')
+            end
+        end
+    end
     local arrow=bar.Collapse:FindFirstChild('Arrow')
     assert(arrow and arrow.Image=='rbxassetid://6031094670','Missing minimize arrow')
     assert(arrow.Visible and (arrow.IsLoaded and arrow.ImageTransparency<1)~=arrow.Symbol.Visible,'Expected exactly one minimize or restore arrow')

@@ -940,7 +940,6 @@ local function build()
     local tabRow = tabs.Left.Parent
     local pad=Instance.new('UIPadding',tabRow)
     pad.PaddingLeft,pad.PaddingRight=UDim.new(0,3),UDim.new(0,3)
-    pad.PaddingTop,pad.PaddingBottom=UDim.new(0,3),UDim.new(0,3)
     local page = tabRow.Parent
     local frame = page.Parent
     local colors = Library:ThemeColors()
