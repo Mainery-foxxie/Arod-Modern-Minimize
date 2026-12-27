@@ -1066,13 +1066,14 @@ local function build()
     appearance=buildAppearance(Library,configs,main,tabs,theme,function(group) switch(group) end,formatted,colorPicker,Window)
     appearance:Set(appearance.Defaults)
     cfg:Register('preferences',appearance.Preferences,appearance.Preferences:Get())
+    local iconRows=Library.UI.Section(page,'IconSection','Custom Icon',5).Rows
+    iconRows.UIListLayout.Padding=UDim.new(0,5)
     local custom = configs:CustomIcon(function(source,icons)
         return appearance:SaveIcons(source,icons)
     end)
     theme.icons=custom
-    page.CustomIcon.LayoutOrder=5
-    custom.Box.Parent.Parent.LayoutOrder=6
-    local strip = page.SavedIcons
+    for _,child in custom.Rows do child.Parent=iconRows end
+    local strip = iconRows.SavedIcons
     local function fitIcons()
         strip.Size = UDim2.new(1,0,0,strip.CanvasSize.X.Offset>0 and 52 or 0)
     end

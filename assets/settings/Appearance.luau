@@ -1678,7 +1678,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         return b
     end
     local function section(name,caption)
-        local body=ui.Section(root,name,caption:upper(),#root:GetChildren()).Rows
+        local body=ui.Section(root,name,caption,#root:GetChildren()).Rows
         sectionNames[body.Parent]=caption
         body.BackgroundColor3,body.BackgroundTransparency=colors.SURFACE,.9
         body:SetAttribute('Panel',true)
@@ -2746,7 +2746,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     end
     resetAll.Activated:Connect(reset)
 
-    local manager=section('SavedThemes','Saved themes')
+    local manager=section('SavedThemes','Saved Themes')
     local store=ui.ThemeStore()
     local manage=entry(manager,'Manage','Manage',ui.Persistent and 'Arod UI/Themes' or 'Saved in this Play session',nil,118)
     local folder=button(control(manage,118),'OpenFolder','Open folder',offset(0,3),UDim2.new(1,0,1,-6))

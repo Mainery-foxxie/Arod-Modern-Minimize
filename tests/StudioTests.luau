@@ -87,7 +87,10 @@ return function(lib, gui, userPage)
 		local gallery=userPage.Appearance.Background.Rows.Gallery.Choices
 		local background=userPage.Appearance.Background.Rows
 		test(background.Parent.Heading:IsA('TextButton') and background.Parent.Heading.Arrow.Rotation==90,'background heading is expandable')
-		test(background.Parent.Size.Y.Offset==30+background.UIListLayout.AbsoluteContentSize.Y,'expanded section measures visible rows')
+		test(background.Parent.Size.Y.Offset==background.Parent.Heading.Size.Y.Offset+background.UIListLayout.AbsoluteContentSize.Y,'expanded section measures visible rows')
+		local icons=userPage.IconSection
+		test(icons.Heading.Size.Y.Offset>=44 and icons.Heading.BackgroundTransparency<.25 and icons.Heading.Arrow.Size.X.Offset>=24,'readable icon section heading')
+		test(icons.Rows.CustomIcon.Preview and icons.Rows.SavedIcons and icons.Rows.ButtonRow and icons.Rows:FindFirstChildWhichIsA('TextBox',true),'icon controls share one section')
 		for _,name in {'PositionZoom','PauseWhileTyping','PauseWhenUnfocused','WindowOpacity','SolidWhenFocused','PanelDepth'} do
 			test(background:FindFirstChild(name) and background[name].Visible,'background setting: '..name)
 		end
@@ -523,9 +526,10 @@ return function(lib, gui, userPage)
 		test(not nested:Get() and nested.Row.Parent==section.Rows,'section owns its toggle')
 		nested:Set(true)
 		section:SetCollapsed(true,true)
-		test(not section.Rows.Visible and section.Rows.Parent.Size.Y.Offset==30,'collapsed section keeps only its header')
+		local headerHeight=section.Rows.Parent.Heading.Size.Y.Offset
+		test(not section.Rows.Visible and section.Rows.Parent.Size.Y.Offset==headerHeight,'collapsed section keeps only its header')
 		local late=section:AddControl(target:Toggle('Late',false,noOp))
-		test(not section.Rows.Visible and section.Rows.Parent.Size.Y.Offset==30 and late.Row.Parent==section.Rows,'late controls stay hidden in a collapsed section')
+		test(not section.Rows.Visible and section.Rows.Parent.Size.Y.Offset==headerHeight and late.Row.Parent==section.Rows,'late controls stay hidden in a collapsed section')
 		section:SetCollapsed(false,true)
 		test(section.Rows.Visible and nested:Get() and not late:Get() and changedByUser==0,'opening the section preserves controls silently')
 		test(target:Button('Button',noOp):IsA('TextButton'),'button')
@@ -608,7 +612,7 @@ return function(lib, gui, userPage)
 			section:SetCollapsed(false)
 			section:AddControl(target:Toggle('During expansion',false,noOp))
 			task.wait(.1)
-			local fullHeight=30+section.Rows:FindFirstChildOfClass('UIListLayout').AbsoluteContentSize.Y
+			local fullHeight=headerHeight+section.Rows:FindFirstChildOfClass('UIListLayout').AbsoluteContentSize.Y
 			test(section.Rows.Parent.Size.Y.Offset<fullHeight,'adding content during expansion retargets instead of jumping')
 			task.wait(.5)
 			test(section.Rows.Parent.Size.Y.Offset==fullHeight,'retargeted expansion settles at the new content height')

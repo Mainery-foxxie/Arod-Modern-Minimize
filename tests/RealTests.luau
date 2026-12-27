@@ -33,8 +33,9 @@ return function(lib, marker)
     end
     for _,key in {'Background','Music','Animations','Interface','Navigation','Window','Cursor','Customization','SavedThemes'} do
         local section=page.Appearance[key]
-        assert(section.Heading:IsA('TextButton') and section.Heading.Size.Y.Offset==30 and section.Heading:FindFirstChild('Arrow'),'Missing collapsible section: '..key)
+        assert(section.Heading:IsA('TextButton') and section.Heading.Size.Y.Offset>=44 and section.Heading:FindFirstChild('Arrow'),'Missing collapsible section: '..key)
     end
+    assert(page.IconSection.Rows.CustomIcon and page.IconSection.Rows.SavedIcons,'Missing custom icon section')
     local details=page.AccountDetails
     local name,version=identifyexecutor()
     assert(details:FindFirstChild('ExecutorPill') and details.ExecutorPill.Executor.Text==name,'Missing executor name')

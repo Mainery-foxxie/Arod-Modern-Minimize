@@ -2595,17 +2595,23 @@ end
 local function buildSection(parent,name,caption,order,target)
 	local group=Instance.new('Frame')
 	group.Name,group.LayoutOrder,group.BackgroundTransparency=name,order,1
-	group.Size,group.Parent=UDim2.new(1,0,0,30),parent
+	local headerHeight=44
+	group.Size,group.Parent=UDim2.new(1,0,0,headerHeight),parent
 	local heading=Instance.new('TextButton',group)
-	heading.Name,heading.Text,heading.BackgroundTransparency='Heading',caption,1
-	heading.Size,heading.Font,heading.TextSize=UDim2.new(1,0,0,30),Enum.Font.GothamBold,11
-	heading.TextXAlignment,heading.TextColor3,heading.TextTruncate=Enum.TextXAlignment.Left,T.TEXT_DIM,Enum.TextTruncate.AtEnd
+	heading.Name,heading.Text,heading.BackgroundTransparency='Heading',caption,.06
+	heading.BackgroundColor3=T.SURFACE
+	heading.Size,heading.Font,heading.TextSize=UDim2.new(1,0,0,headerHeight),Enum.Font.GothamBold,14
+	heading.TextXAlignment,heading.TextColor3,heading.TextTruncate=Enum.TextXAlignment.Left,T.TEXT,Enum.TextTruncate.AtEnd
+	_corner(heading,10)
+	_stroke(heading)
 	local pad=Instance.new('UIPadding',heading)
-	pad.PaddingLeft,pad.PaddingRight=UDim.new(0,4),UDim.new(0,32)
+	pad.PaddingLeft,pad.PaddingRight=UDim.new(0,14),UDim.new(0,44)
 	local arrow=collapseArrow(heading)
-	arrow.Position=UDim2.new(1,16,.5,0)
+	arrow.Position,arrow.Size=UDim2.new(1,22,.5,0),UDim2.fromOffset(28,28)
+	arrow.Symbol.AnchorPoint,arrow.Symbol.Position=Vector2.new(.5,.5),UDim2.fromScale(.5,.5)
+	Instance.new('UIScale',arrow.Symbol).Scale=1.35
 	local rows=Instance.new('Frame',group)
-	rows.Name,rows.Position,rows.Size,rows.BackgroundTransparency='Rows',UDim2.fromOffset(0,30),UDim2.new(1,0,0,0),1
+	rows.Name,rows.Position,rows.Size,rows.BackgroundTransparency='Rows',UDim2.fromOffset(0,headerHeight),UDim2.new(1,0,0,0),1
 	local layout=Instance.new('UIListLayout',rows)
 	layout.SortOrder=Enum.SortOrder.LayoutOrder
 	if target then layout.Padding=UDim.new(0,5) end
@@ -2614,7 +2620,7 @@ local function buildSection(parent,name,caption,order,target)
 	local function fit(animate)
 		local height=layout.AbsoluteContentSize.Y
 		rows.Size=UDim2.new(1,0,0,height)
-		local goal=UDim2.new(1,0,0,30+(collapsed and 0 or height))
+		local goal=UDim2.new(1,0,0,headerHeight+(collapsed and 0 or height))
 		if resize then resize:Cancel(); resize=nil end
 		local function settle()
 			rows.Visible=not collapsed
@@ -5021,7 +5027,7 @@ function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, i
 			end
 			track(fit)
 			updateCanvas()
-			local L2 = {}
+			local L2 = {Row=lbl}
 			function L2:Set(v: string) lbl.Text = v or ""; fit(winData.w) end
 			return L2
 		end
@@ -5247,7 +5253,7 @@ function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, i
             strip.Size,strip.ScrollBarThickness=UDim2.new(1,0,0,52),3
             strip.ScrollingDirection,strip.ScrollBarImageColor3=Enum.ScrollingDirection.X,T.ACCENT
             notice=Folder:Label('')
-            Folder:ButtonRow('Remove icon',function()
+            local actions=Folder:ButtonRow('Remove icon',function()
                 local idx=table.find(sources,selected)
                 if idx then table.remove(sources,idx) end
                 ref:Set('')
@@ -5258,6 +5264,7 @@ function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, i
                 local ok,result=save(selected,ref.Saved:Get())
                 message(ok and ('Saved to '..result) or result or 'Could not save icon.')
             end)
+            ref.Rows={panel,input.Button.Parent,strip,notice.Row,actions.Left.Parent}
             preview.Activated:Connect(function() input.Box:CaptureFocus() end)
             ref:Set('')
             return ref
@@ -26656,7 +26663,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         return b
     end
     local function section(name,caption)
-        local body=ui.Section(root,name,caption:upper(),#root:GetChildren()).Rows
+        local body=ui.Section(root,name,caption,#root:GetChildren()).Rows
         sectionNames[body.Parent]=caption
         body.BackgroundColor3,body.BackgroundTransparency=colors.SURFACE,.9
         body:SetAttribute('Panel',true)
@@ -27724,7 +27731,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     end
     resetAll.Activated:Connect(reset)
 
-    local manager=section('SavedThemes','Saved themes')
+    local manager=section('SavedThemes','Saved Themes')
     local store=ui.ThemeStore()
     local manage=entry(manager,'Manage','Manage',ui.Persistent and 'Arod UI/Themes' or 'Saved in this Play session',nil,118)
     local folder=button(control(manage,118),'OpenFolder','Open folder',offset(0,3),UDim2.new(1,0,1,-6))
@@ -29152,13 +29159,14 @@ local function build()
     appearance=buildAppearance(Library,configs,main,tabs,theme,function(group) switch(group) end,formatted,colorPicker,Window)
     appearance:Set(appearance.Defaults)
     cfg:Register('preferences',appearance.Preferences,appearance.Preferences:Get())
+    local iconRows=Library.UI.Section(page,'IconSection','Custom Icon',5).Rows
+    iconRows.UIListLayout.Padding=UDim.new(0,5)
     local custom = configs:CustomIcon(function(source,icons)
         return appearance:SaveIcons(source,icons)
     end)
     theme.icons=custom
-    page.CustomIcon.LayoutOrder=5
-    custom.Box.Parent.Parent.LayoutOrder=6
-    local strip = page.SavedIcons
+    for _,child in custom.Rows do child.Parent=iconRows end
+    local strip = iconRows.SavedIcons
     local function fitIcons()
         strip.Size = UDim2.new(1,0,0,strip.CanvasSize.X.Offset>0 and 52 or 0)
     end
