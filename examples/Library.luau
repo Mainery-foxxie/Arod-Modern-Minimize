@@ -1,5 +1,5 @@
 -- Pinned to a reviewed version of the Arod UI library.
-local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/e3fad3ca0d01e7e41a7321a3dc25a839d4054fa5/Arod.luau')))()
+local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/7331e957813aa2bb48f1f481c32f648fc0de21cc/Arod.luau')))()
 local Window = Library:CreateWindow({Title = 'Arod', Icon = 'orbit', Settings = true})
 local Main = Window:CreateFolder('Main', 'house')
 

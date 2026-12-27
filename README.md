@@ -14,7 +14,7 @@ One client-side Luau library with two window layouts. **Modern** uses a resizabl
 In Real, paste this example to build your own window. The URL pins the library to a specific commit. Only run remote code you trust. In Roblox Studio, use [the ModuleScript setup](#use-the-standalone-library-in-studio) and keep the same window code.
 
 ```luau
-local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/e3fad3ca0d01e7e41a7321a3dc25a839d4054fa5/Arod.luau')))()
+local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/7331e957813aa2bb48f1f481c32f648fc0de21cc/Arod.luau')))()
 local Window = Library:CreateWindow({Title = 'Arod', Icon = 'orbit', Settings = true})
 local Main = Window:CreateFolder('Main', 'house')
 
@@ -33,7 +33,7 @@ The library loads without a key prompt or sample tabs. Add your own controls, th
 
 Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`, then enter the key. The single file contains all client code. It downloads artwork as needed, verifies the SHA-256 checksums, and caches the files in `Arod/media` in the Real workspace.
 
-**User Info → Profile** centers your avatar on the Midnight Peaks banner. Below your name, you can copy your username or ID and check your account age, subscription and verified badge. Real also shows an estimated join date in UTC and the executor name and version.
+**User Info → Profile** centers your avatar on the Midnight Peaks banner. The banner tint and avatar ring follow the current theme accent. Below your name, you can copy your username or ID and check your account age, subscription and verified badge. Real also shows an estimated join date in UTC and the executor name and version.
 
 Scroll down to **HWID**. **Show** reveals the hardware ID until you hide it, leave the profile, close the window or switch apps. **Copy** writes it to the system clipboard without revealing it. Arod keeps it out of saved settings and network requests. Clipboard history may retain a copy.
 
