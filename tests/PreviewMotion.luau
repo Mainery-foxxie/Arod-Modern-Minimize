@@ -1,6 +1,6 @@
 -- Run in Real with the Background row in view, motion on and the GIF tile in view.
 return function(lib)
-    local page=lib.Gui:FindFirstChild('ThemeSwatches',true).Parent
+    local page=lib.Gui:FindFirstChild('ThemeSection',true).Parent
     local track=page.Appearance.Background.Rows.Gallery.Choices
     local tile=track.Image
     assert(tile.Caption.Text=='GIF','Add a custom animated GIF first')

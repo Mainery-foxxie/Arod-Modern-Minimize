@@ -665,7 +665,7 @@ end
 
 local function colorPicker(page,onPick,touch,popup)
     local colors=Library:ThemeColors()
-    local panel=popup or Instance.new('Frame',page)
+    local panel=popup or Instance.new('Frame',page.ThemeSection.Rows)
     if not popup then
         panel.Name,panel.LayoutOrder,panel.BackgroundColor3='ColorPicker',2,colors.SURFACE
         Instance.new('UICorner',panel).CornerRadius=UDim.new(0,9)
@@ -863,7 +863,7 @@ local function colorPicker(page,onPick,touch,popup)
     end
     panel.Destroying:Connect(stop)
     panel:GetPropertyChangedSignal('Visible'):Connect(stop)
-    if popup then panel.Parent:GetPropertyChangedSignal('Visible'):Connect(stop) end
+    panel.Parent:GetPropertyChangedSignal('Visible'):Connect(stop)
     for _,area in {square,hue} do
         local hit=area==hue and hueHit or area
         hit.Active=true
@@ -976,7 +976,9 @@ local function build()
     end
     local theme,appearance = {},nil
     function theme:Get() return Library:GetTheme() end
-    local palette = Instance.new('Frame',page)
+    local themeRows=Library.UI.Section(page,'ThemeSection','Theme',1).Rows
+    themeRows.UIListLayout.Padding=UDim.new(0,6)
+    local palette = Instance.new('Frame',themeRows)
     palette.Name,palette.BackgroundTransparency = 'ThemeSwatches',1
     palette.Size=UDim2.new(1,0,0,0)
     palette.LayoutOrder=1
@@ -1021,6 +1023,7 @@ local function build()
     local accent = configs:InputRow('Custom color · #31D7AB','Apply color',applyColor)
     accent.Button.Parent.Name = 'CustomAccent'
     accent.Button.Parent.LayoutOrder=3
+    accent.Button.Parent.Parent=themeRows
     local syncPicker=colorPicker(page,function(color) accent:Set('#'..color:ToHex():upper()) end,touch)
     local box = accent.Box
     box.Position,box.Size = UDim2.fromOffset(38,2),UDim2.new(1,-46,1,-4)
@@ -1030,14 +1033,15 @@ local function build()
     Instance.new('UICorner',preview).CornerRadius=UDim.new(0,5)
     -- Follow the existing theme repaint, leaving a manually entered color intact until Apply.
     local function followRainbow()
-        if theme:Get()~='Rainbow' or not page.Visible or not palette.Visible or box.Text~='' or box:IsFocused() then return end
+        if theme:Get()~='Rainbow' or not page.Visible or not themeRows.Parent.Visible or not themeRows.Visible or box.Text~='' or box:IsFocused() then return end
         local focused=uis:GetFocusedTextBox()
-        if focused and focused:IsDescendantOf(page.ColorPicker) then return end
+        if focused and focused:IsDescendantOf(themeRows.ColorPicker) then return end
         local color=Library:ThemeColors().ACCENT
         preview.BackgroundColor3=color
         syncPicker(color)
     end
-    palette:GetPropertyChangedSignal('Visible'):Connect(followRainbow)
+    themeRows.Parent:GetPropertyChangedSignal('Visible'):Connect(followRainbow)
+    themeRows:GetPropertyChangedSignal('Visible'):Connect(followRainbow)
     page:GetPropertyChangedSignal('Visible'):Connect(followRainbow)
     box:GetPropertyChangedSignal('Text'):Connect(function()
         local hex=box.Text:match('^%s*#?(%x%x%x%x%x%x)%s*$')
@@ -1066,19 +1070,15 @@ local function build()
     appearance=buildAppearance(Library,configs,main,tabs,theme,function(group) switch(group) end,formatted,colorPicker,Window)
     appearance:Set(appearance.Defaults)
     cfg:Register('preferences',appearance.Preferences,appearance.Preferences:Get())
-    local iconRows=Library.UI.Section(page,'IconSection','Custom Icon',5).Rows
-    iconRows.UIListLayout.Padding=UDim.new(0,5)
+    local iconRows=Library.UI.Section(page,'IconSection','Custom Icon',5,nil,16).Rows
+    iconRows.BackgroundColor3,iconRows.BackgroundTransparency=colors.BG,.12
+    Instance.new('UICorner',iconRows).CornerRadius=UDim.new(0,10)
+    iconRows.UIListLayout.Padding=UDim.new(0,14)
     local custom = configs:CustomIcon(function(source,icons)
         return appearance:SaveIcons(source,icons)
     end)
     theme.icons=custom
     for _,child in custom.Rows do child.Parent=iconRows end
-    local strip = iconRows.SavedIcons
-    local function fitIcons()
-        strip.Size = UDim2.new(1,0,0,strip.CanvasSize.X.Offset>0 and 52 or 0)
-    end
-    strip:GetPropertyChangedSignal('CanvasSize'):Connect(fitIcons)
-    fitIcons()
     collect("Appearance")
     local names=cfg:List()
     if #names==0 and not cfg:ReadCode('Default') then

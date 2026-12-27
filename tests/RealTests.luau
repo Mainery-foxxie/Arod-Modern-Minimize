@@ -2,7 +2,8 @@
 return function(lib, marker)
     local ui=lib.UI
     local palette=assert(lib.Gui:FindFirstChild('ThemeSwatches',true),'Unlock the editor first')
-    local page=palette.Parent
+    local page=palette:FindFirstAncestorOfClass('ScrollingFrame')
+    assert(page.ThemeSection.Rows.ThemeSwatches==palette and page.ThemeSection.Heading:FindFirstChild('Divider'),'Missing Theme section')
     local tools=page.Appearance.Customization.Rows.Tools
     assert(not lib.Gui:FindFirstChild('CustomizationReference') and not tools:FindFirstChild('Docs'),'Docs still present')
     assert(tools.Advanced.Visible and tools.ResetAll.Visible and tools.Advanced.Size.X.Offset>0 and tools.Advanced.Size.X.Offset==tools.ResetAll.Size.X.Offset,'Customization actions must have equal space')

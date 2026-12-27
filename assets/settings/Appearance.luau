@@ -652,7 +652,7 @@ local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme
     local categories=theme.categories
     local current=categories[1]
     local choices,tiles={},{}
-    local heading=text(palette,'Heading','Theme',offset(6,2),UDim2.new(1,-210,0,20),colors.TEXT,14,true)
+    local heading=text(palette,'Heading','Active',offset(6,2),UDim2.new(1,-210,0,20),colors.TEXT,14,true)
     local active=text(palette,'Active','',offset(6,22),UDim2.new(1,-210,0,19),colors.TEXT_DIM,12)
     local category=make(palette,'TextButton','ThemeCategory',UDim2.new(1,-198,0,0),offset(198,46),colors.SURFACE2)
     round(category,8)
@@ -1584,7 +1584,7 @@ local function decorate(lib,frame,prefs)
             obj:SetAttribute('PanelFill',true)
         elseif obj==highlight then
             obj:SetAttribute('PanelFill',true)
-        elseif obj:IsA('TextButton') and obj.BackgroundTransparency==0 and (rows[parent.Name] or actionRows[parent.Name] or obj.Name=='OpenFolder') then
+        elseif obj:IsA('TextButton') and not obj:GetAttribute('Primary') and obj.BackgroundTransparency==0 and (rows[parent.Name] or actionRows[parent.Name] or obj.Name=='OpenFolder') then
             obj:SetAttribute('PanelFill',true)
         elseif (obj:IsA('Frame') or obj:IsA('TextButton')) and parent~=sidebar and parent:IsA('ScrollingFrame') and not parent:GetAttribute('Menu') and obj.BackgroundTransparency==0 and obj.Name~='CodeEditor' then
             obj:SetAttribute('Panel',true)
@@ -2866,7 +2866,8 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         return true
     end)
     bindDialog(frame.Parent.ThemeEditor)
-    local paintGallery,indexGallery=themeGallery(lib,page.ThemeSwatches,theme,optionMenu,
+    page.ThemeSection.Rows:GetPropertyChangedSignal('Interactable'):Connect(closeMenu)
+    local paintGallery,indexGallery=themeGallery(lib,page.ThemeSection.Rows.ThemeSwatches,theme,optionMenu,
         function(name,illustrated)
             state.BG=''
             state.Background=illustrated and 'Theme' or 'None'

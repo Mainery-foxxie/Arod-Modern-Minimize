@@ -1272,11 +1272,14 @@ local function _rowButton(row: Frame, name: string, pos: UDim2, size: UDim2, tex
 	sc.MinTextSize = 8
 	sc.MaxTextSize = 12
 
-	btn.MouseEnter:Connect(function()       twFast(btn, { BackgroundColor3 = T.SURFACE2 }) end)
-	btn.MouseLeave:Connect(function()       twFast(btn, { BackgroundColor3 = T.SURFACE })  end)
-	btn.MouseButton1Down:Connect(function() twFast(btn, { BackgroundColor3 = T.ACCENT })   end)
+	local function paint(color)
+		if not btn:GetAttribute('Primary') then twFast(btn,{BackgroundColor3=color}) end
+	end
+	btn.MouseEnter:Connect(function() paint(T.SURFACE2) end)
+	btn.MouseLeave:Connect(function() paint(T.SURFACE) end)
+	btn.MouseButton1Down:Connect(function() paint(T.ACCENT) end)
 	btn.MouseButton1Up:Connect(function()
-		task.delay(0.12, function() twFast(btn, { BackgroundColor3 = T.SURFACE }) end)
+		task.delay(0.12, function() paint(T.SURFACE) end)
 	end)
 	btn.MouseButton1Click:Connect(function()
 		if callback then pcall(callback) end
@@ -2588,33 +2591,47 @@ local function collapseArrow(parent)
 	return arrow
 end
 
-local function buildSection(parent,name,caption,order,target)
+local function buildSection(parent,name,caption,order,target,inset)
 	local group=Instance.new('Frame')
 	group.Name,group.LayoutOrder,group.BackgroundTransparency=name,order,1
 	local headerHeight=44
 	group.Size,group.Parent=UDim2.new(1,0,0,headerHeight),parent
 	local heading=Instance.new('TextButton',group)
-	heading.Name,heading.Text,heading.BackgroundTransparency='Heading',caption,.06
-	heading.BackgroundColor3=T.SURFACE
-	heading.Size,heading.Font,heading.TextSize=UDim2.new(1,0,0,headerHeight),Enum.Font.GothamBold,14
+	heading.Name,heading.Text,heading.BackgroundTransparency='Heading',string.upper(caption),1
+	heading.Size,heading.Font,heading.TextSize=UDim2.new(1,0,0,headerHeight),Enum.Font.GothamBold,12
 	heading.TextXAlignment,heading.TextColor3,heading.TextTruncate=Enum.TextXAlignment.Left,T.TEXT,Enum.TextTruncate.AtEnd
-	_corner(heading,10)
-	_stroke(heading)
 	local pad=Instance.new('UIPadding',heading)
-	pad.PaddingLeft,pad.PaddingRight=UDim.new(0,14),UDim.new(0,44)
-	local arrow=collapseArrow(heading)
-	arrow.Position,arrow.Size=UDim2.new(1,22,.5,0),UDim2.fromOffset(28,28)
-	arrow.Symbol.AnchorPoint,arrow.Symbol.Position=Vector2.new(.5,.5),UDim2.fromScale(.5,.5)
-	Instance.new('UIScale',arrow.Symbol).Scale=1.35
+	pad.PaddingLeft,pad.PaddingRight=UDim.new(0,34),UDim.new(0,8)
+	local arrow=modernIcon(heading,'chevron',-28,T.TEXT)
+	arrow.Name='Arrow'
+	arrow:SetAttribute('KeepColor',true)
+	local divider=Instance.new('Frame',heading)
+	divider.Name,divider.BorderSizePixel='Divider',0
+	divider.BackgroundColor3,divider.BackgroundTransparency=T.TEXT,.72
+	local function fitDivider()
+		local start=math.ceil(heading.TextBounds.X)+14
+		divider.Position=UDim2.new(0,start,.5,0)
+		divider.Size=UDim2.new(1,-start,0,1)
+		divider.Visible=heading.AbsoluteSize.X>=start+54
+	end
+	heading:GetPropertyChangedSignal('TextBounds'):Connect(fitDivider)
+	heading:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitDivider)
+	fitDivider()
 	local rows=Instance.new('Frame',group)
 	rows.Name,rows.Position,rows.Size,rows.BackgroundTransparency='Rows',UDim2.fromOffset(0,headerHeight),UDim2.new(1,0,0,0),1
 	local layout=Instance.new('UIListLayout',rows)
 	layout.SortOrder=Enum.SortOrder.LayoutOrder
+	if inset then
+		local padding=Instance.new('UIPadding',rows)
+		local edge=UDim.new(0,inset)
+		padding.PaddingLeft,padding.PaddingRight,padding.PaddingTop,padding.PaddingBottom=edge,edge,edge,edge
+	end
 	if target then layout.Padding=UDim.new(0,5) end
+	local verticalPadding=2*(inset or 0)
 	local section={Rows=rows}
-	local collapsed,resize=false,nil
+	local collapsed,resize,rotation=false,nil,nil
 	local function fit(animate)
-		local height=layout.AbsoluteContentSize.Y
+		local height=layout.AbsoluteContentSize.Y+verticalPadding
 		rows.Size=UDim2.new(1,0,0,height)
 		local goal=UDim2.new(1,0,0,headerHeight+(collapsed and 0 or height))
 		if resize then resize:Cancel(); resize=nil end
@@ -2635,8 +2652,13 @@ local function buildSection(parent,name,caption,order,target)
 		collapsed=value
 		rows.Interactable=not value
 		if not value then rows.Visible=true end
-		local info=TweenInfo.new(not instant and moving() and .5/speed or 0,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
-		tw(arrow,info,{Rotation=value and 270 or 90})
+		local angle=value and -90 or 0
+		if instant or not moving() then
+			if rotation then rotation:Cancel(); rotation=nil end
+			arrow.Rotation=angle
+		else
+			rotation=tw(arrow,TweenInfo.new(.5/speed,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Rotation=angle})
+		end
 		fit(not instant)
 	end
 	function section:AddControl(control)
@@ -2656,7 +2678,7 @@ local function buildSection(parent,name,caption,order,target)
 	local function toggleSection() section:SetCollapsed(not collapsed) end
 	heading.Activated:Connect(toggleSection)
 	layout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
-		if not collapsed and rows.Size.Y.Offset~=layout.AbsoluteContentSize.Y then fit(resize~=nil) end
+		if not collapsed and rows.Size.Y.Offset~=layout.AbsoluteContentSize.Y+verticalPadding then fit(resize~=nil) end
 	end)
 	sections[group]=section
 	group.Destroying:Once(function() sections[group]=nil end)
@@ -5162,26 +5184,28 @@ function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, i
             local ref = {}
             local panel = Instance.new('Frame', content)
             panel.Name, panel.LayoutOrder = 'CustomIcon', fnxt()
-            panel.Size, panel.BackgroundColor3 = UDim2.new(1,0,0,60), T.SURFACE
-            _corner(panel,8)
+            panel.Size, panel.BackgroundTransparency = UDim2.new(1,0,0,44), 1
             local preview = Instance.new('TextButton',panel)
-            preview.Name,preview.Size,preview.Position = 'Preview',UDim2.fromOffset(44,44),UDim2.fromOffset(8,8)
+            preview.Name,preview.Size = 'Preview',UDim2.fromOffset(44,44)
             preview.Text,preview.TextSize,preview.TextColor3 = '+',22,T.TEXT
             preview.AutoButtonColor,preview.BackgroundColor3 = false,T.SURFACE2
             _corner(preview,8)
             local function label(y,size,font)
                 local l=Instance.new('TextLabel',panel)
-                l.Position,l.Size=UDim2.fromOffset(62,y),UDim2.new(1,-70,0,20)
+                l.Position,l.Size=UDim2.fromOffset(56,y),UDim2.new(1,-56,0,20)
                 l.BackgroundTransparency,l.TextXAlignment=1,Enum.TextXAlignment.Left
                 l.Font,l.TextColor3=font,T.TEXT
                 _fixedText(l,size)
                 return l
             end
-            label(9,14,Enum.Font.GothamBold).Text='Custom icon'
-            local detail=label(30,12,Enum.Font.GothamMedium)
-            detail.TextColor3=T.TEXT_DIM
+            local detail=label(1,14,Enum.Font.GothamBold)
+            local help=label(23,12,Enum.Font.GothamMedium)
+            help.Text,help.TextColor3='Title and reopen button icon',T.TEXT_DIM
             local input, strip, notice
-            local function message(text) notice:Set(text) end
+            local function message(text)
+                notice:Set(text)
+                notice.Row.Visible=text~=''
+            end
             local function draw()
                 for _,item in strip:GetChildren() do if item:IsA('TextButton') then item:Destroy() end end
                 for index,source in ipairs(sources) do
@@ -5195,6 +5219,7 @@ function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, i
                     tile.Activated:Connect(function() ref:Set(source) end)
                 end
                 strip.CanvasSize=UDim2.fromOffset(#sources*52,0)
+                strip.Visible=#sources>0
             end
             function ref:Get() return selected end
             function ref:Set(source)
@@ -5213,7 +5238,7 @@ function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, i
                 Lib:SetReopenIcon(preview,selected)
                 Win:SetTitle(winData.title,textOnly and '' or selected)
                 draw()
-                message(textOnly and 'Use a Roblox ID or a supported direct image URL to display this icon.' or 'Used for the title and as the default reopen icon.')
+                message(textOnly and 'Use a Roblox ID or a supported direct image URL to display this icon.' or '')
                 return true
             end
             function ref:Add(value)
@@ -5261,6 +5286,24 @@ function Lib:CreateWindow(title: string | WindowOptions, styleOrIcon: string?, i
                 message(ok and ('Saved to '..result) or result or 'Could not save icon.')
             end)
             ref.Rows={panel,input.Button.Parent,strip,notice.Row,actions.Left.Parent}
+            local add,remove,primary=input.Button,actions.Left,actions.Right
+            for _,row in {add.Parent,primary.Parent} do
+                Instance.new('UISizeConstraint',row).MinSize=Vector2.new(0,44)
+            end
+            input.Box.Parent.Size=UDim2.new(1,-102,1,0)
+            add.UIStroke.Color,add.TextLabel.TextColor3=T.ACCENT,T.ACCENT
+            add.BackgroundTransparency,remove.BackgroundTransparency=.12,.12
+            remove.Size,primary.Size=UDim2.new(.5,-5,1,0),UDim2.new(.5,-5,1,0)
+            primary.Position=UDim2.new(.5,5,0,0)
+            primary:SetAttribute('Primary',true)
+            primary.BackgroundColor3,primary.UIStroke.Enabled=T.ACCENT,false
+            primary.TextLabel:SetAttribute('FixedColor','TextColor3')
+            local function contrast()
+                local c=primary.BackgroundColor3
+                primary.TextLabel.TextColor3=c.R*.299+c.G*.587+c.B*.114>.5 and Color3.new() or Color3.new(1,1,1)
+            end
+            primary:GetPropertyChangedSignal('BackgroundColor3'):Connect(contrast)
+            contrast()
             preview.Activated:Connect(function() input.Box:CaptureFocus() end)
             ref:Set('')
             return ref

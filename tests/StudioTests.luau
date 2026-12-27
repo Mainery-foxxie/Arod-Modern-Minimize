@@ -11,7 +11,10 @@ return function(lib, gui, userPage)
 	if not lib.UI.CanCopy then test(not lib.UI.Copy('Arod'),'manual copy fallback') end
 	if userPage then
 		test(userPage:FindFirstChild('ConfigSummary') and userPage.ConfigSummary:FindFirstChild('Value'),'config summary')
-		local palette=userPage.ThemeSwatches
+		local themeRows=userPage.ThemeSection.Rows
+		local palette=themeRows.ThemeSwatches
+		test(userPage.ThemeSection.Heading.Text=='THEME' and userPage.ThemeSection.Heading.Divider.Visible and themeRows.Visible,'theme gallery opens in a collapsible section')
+		test(userPage.ThemeSection.Size.Y.Offset==userPage.ThemeSection.Heading.Size.Y.Offset+themeRows.UIListLayout.AbsoluteContentSize.Y,'theme section fits the gallery and color controls')
 		test(palette:FindFirstChild('ThemeCategory') and palette:FindFirstChild('Create'),'theme categories and custom editor shortcut')
 		test(palette.AbsoluteSize.X>0 and palette.AbsoluteSize.Y>=palette.ThemeCategory.AbsoluteSize.Y+palette.Create.AbsoluteSize.Y,'gallery has room for the category and first row')
 		test(palette.ThemeCategory.AbsoluteSize.Y>=44 and palette.Create.AbsoluteSize.X>=44 and palette.Create.AbsolutePosition.Y>=palette.ThemeCategory.AbsolutePosition.Y+palette.ThemeCategory.AbsoluteSize.Y,'category and custom theme buttons have separate hit areas')
@@ -28,9 +31,9 @@ return function(lib, gui, userPage)
 			test(n==count and categoryMenu.Choices[name].Caption.Text==name..' ('..count..')','category count: '..name)
 		end
 		test(palette.Violet:GetAttribute('Category')=='Color Themes' and palette.ThemeCategory.Value.Text=='Color Themes (21)','the category count includes the original color presets')
-		test(userPage:FindFirstChild('CustomAccent') and not userPage:FindFirstChild('DropButton'),'one theme selector plus custom color')
-		test(userPage.ColorPicker.Saturation and userPage.ColorPicker.Hue and userPage.ColorPicker.B.Value,'HSV picker and RGB inputs')
-		test(userPage.ThemeSwatches.Colorful.Swatch:FindFirstChildOfClass('UIGradient'),'Colorful has a two-tone preview')
+		test(themeRows:FindFirstChild('CustomAccent') and not userPage:FindFirstChild('DropButton'),'one theme selector plus custom color')
+		test(themeRows.ColorPicker.Saturation and themeRows.ColorPicker.Hue and themeRows.ColorPicker.B.Value,'HSV picker and RGB inputs')
+		test(palette.Colorful.Swatch:FindFirstChildOfClass('UIGradient'),'Colorful has a two-tone preview')
 		test(userPage:FindFirstChild('EditorHeader') and userPage.EditorHeader:FindFirstChild('Value'),'editor file status')
 		test(userPage:FindFirstChild('EditorProfiles') and userPage:FindFirstChild('EditorActions'),'JSON profile dropdown and actions')
 		local tabs = userPage:FindFirstChild('UserInfoTabs')
@@ -86,11 +89,17 @@ return function(lib, gui, userPage)
 		test(navbarIcon:FindFirstChild('Edge') and navbarIcon.Edge.Position==UDim2.fromOffset(5,9),'navbar icon indicates the initial left edge')
 		local gallery=userPage.Appearance.Background.Rows.Gallery.Choices
 		local background=userPage.Appearance.Background.Rows
-		test(background.Parent.Heading:IsA('TextButton') and background.Parent.Heading.Arrow.Rotation==90,'background heading is expandable')
+		test(background.Parent.Heading:IsA('TextButton') and background.Parent.Heading.Arrow:GetAttribute('Icon')=='chevron' and background.Parent.Heading.Arrow.Rotation==0,'expanded section points down')
 		test(background.Parent.Size.Y.Offset==background.Parent.Heading.Size.Y.Offset+background.UIListLayout.AbsoluteContentSize.Y,'expanded section measures visible rows')
 		local icons=userPage.IconSection
-		test(icons.Heading.Size.Y.Offset>=44 and icons.Heading.BackgroundTransparency<.25 and icons.Heading.Arrow.Size.X.Offset>=24,'readable icon section heading')
+		test(icons.Heading.Size.Y.Offset>=44 and icons.Heading.BackgroundTransparency==1 and icons.Heading.Text=='CUSTOM ICON','minimal section title with full hit area')
+		test(icons.Heading.Arrow.Position.X.Scale==0 and icons.Heading.Divider.Position.X.Offset>icons.Heading.TextBounds.X,'left chevron and divider after title')
 		test(icons.Rows.CustomIcon.Preview and icons.Rows.SavedIcons and icons.Rows.ButtonRow and icons.Rows:FindFirstChildWhichIsA('TextBox',true),'icon controls share one section')
+		local iconRows=icons.Rows
+		test(iconRows.CustomIcon.BackgroundTransparency==1 and not iconRows.SavedIcons.Visible and not iconRows.TextLabel.Visible,'preview uses the panel surface with no empty rows')
+		test(iconRows.InputRow.AbsoluteSize.X==iconRows.AbsoluteSize.X-32 and iconRows.ButtonRow.AbsoluteSize.Y>=44,'icon editor has inset controls and touch-sized actions')
+		test(iconRows.ButtonRow.Right.BackgroundTransparency==0 and iconRows.ButtonRow.Right.BackgroundColor3==iconRows.InputRow.Action.UIStroke.Color,'save and add use the same accent')
+		test(iconRows.AbsoluteSize.Y==iconRows.UIListLayout.AbsoluteContentSize.Y+32,'icon panel fits its top and bottom padding')
 		for _,name in {'PositionZoom','PauseWhileTyping','PauseWhenUnfocused','WindowOpacity','SolidWhenFocused','PanelDepth'} do
 			test(background:FindFirstChild(name) and background[name].Visible,'background setting: '..name)
 		end
@@ -285,8 +294,8 @@ return function(lib, gui, userPage)
 		test(picker.Panel.R.Value and picker.Panel.G.Value and picker.Panel.B.Value and picker.Panel.Sample and picker.Panel.Apply,'swatch picker supports RGB, sampling and apply')
 		test(picker.Panel:FindFirstChild('Format') and picker.Panel.Format.Text=='HSL' and picker.Panel.G.Value.Text:find('%%'),'swatch picker shows HSL channels')
 		test(picker.Panel.R.TextLabel.Visible and picker.Panel.R.TextLabel.Text=='H' and picker.Panel.G.TextLabel.Text=='S' and picker.Panel.B.TextLabel.Text=='L','channel labels line up below the numeric fields')
-		test(userPage.ColorPicker.Format.Text=='HSL' and userPage.ColorPicker.B.Value.Text:find('%%'),'accent picker offers the same HSL mode')
-		for _,panel in {picker.Panel,userPage.ColorPicker} do
+		test(themeRows.ColorPicker.Format.Text=='HSL' and themeRows.ColorPicker.B.Value.Text:find('%%'),'accent picker offers the same HSL mode')
+		for _,panel in {picker.Panel,themeRows.ColorPicker} do
 			local hex=panel:FindFirstChild('Hex')
 			test(hex and hex:IsA('TextBox') and not hex.Visible and hex.AbsoluteSize.X>panel.R.AbsoluteSize.X*.9,'wide HEX field is available alongside channel editing')
 		end
@@ -527,6 +536,7 @@ return function(lib, gui, userPage)
 		nested:Set(true)
 		section:SetCollapsed(true,true)
 		local headerHeight=section.Rows.Parent.Heading.Size.Y.Offset
+		test(section.Rows.Parent.Heading.Arrow.Rotation==-90,'collapsed section points right')
 		test(not section.Rows.Visible and section.Rows.Parent.Size.Y.Offset==headerHeight,'collapsed section keeps only its header')
 		local late=section:AddControl(target:Toggle('Late',false,noOp))
 		test(not section.Rows.Visible and section.Rows.Parent.Size.Y.Offset==headerHeight and late.Row.Parent==section.Rows,'late controls stay hidden in a collapsed section')
