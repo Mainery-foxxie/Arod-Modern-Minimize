@@ -14,7 +14,7 @@ One client-side Luau library with two window layouts. **Modern** uses a resizabl
 In Real, paste this example to build your own window. The URL pins the library to a specific commit. Only run remote code you trust. In Roblox Studio, use [the ModuleScript setup](#use-the-standalone-library-in-studio) and keep the same window code.
 
 ```luau
-local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/219728e3a7e2b0a6af3b9c7b47ec7e3d92aac8f5/Arod.luau')))()
+local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/eaf430d1995822fdb823ce18cb6ab1dbcfbe4b36/Arod.luau')))()
 local Window = Library:CreateWindow({Title = 'Arod', Icon = 'orbit', Settings = true})
 local Main = Window:CreateFolder('Main', 'house')
 
@@ -50,7 +50,7 @@ Real saves two independent sets of JSON files in its workspace. You can give a c
 | **Config** or **JSON Editor** | `Arod UI/Configs` | Notifications, volume, quality, alerts, display name, shortcut, music preferences and account visibility |
 | **Appearance → Saved themes** | `Arod UI/Themes` | Palette, wallpaper, icons, fonts, layout, motion and cursor appearance |
 
-**Auto load config** restores controls only. To change the look, use **Appearance → Saved themes → Open folder**. Use **Save** for a new theme and **Update** to replace an existing one. The **Save icon** button updates the named theme.
+**Auto load config** restores controls only. To change the look, use **Appearance → Saved Themes → Open folder**. Use **Save** for a new theme and **Update** to replace an existing one. Open **Custom Icon** below **Saved Themes** and select **Save icon** to update the named theme. Click anywhere on either header to collapse or expand that section.
 
 For an older combined export, paste the original JSON into **JSON Editor → Import as new** for the controls. Paste it into **Saved themes → Import → Apply theme** for the appearance, then give the theme a name and select **Save**. Either import leaves the other settings unchanged. To move to another PC, copy `Arod UI` into the new Real workspace. See below for converted video loops.
 
