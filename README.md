@@ -14,7 +14,7 @@ One client-side Luau library with two window layouts. **Modern** uses a resizabl
 In Real, paste this example to build your own window. The URL pins the library to a specific commit. Only run remote code you trust. In Roblox Studio, use [the ModuleScript setup](#use-the-standalone-library-in-studio) and keep the same window code.
 
 ```luau
-local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/dbdfd485a7c4ffba26fd9b8a1df3b486ce4e00f2/Arod.luau')))()
+local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/e3fad3ca0d01e7e41a7321a3dc25a839d4054fa5/Arod.luau')))()
 local Window = Library:CreateWindow({Title = 'Arod', Icon = 'orbit', Settings = true})
 local Main = Window:CreateFolder('Main', 'house')
 
