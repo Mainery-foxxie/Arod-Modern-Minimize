@@ -10,16 +10,24 @@ from compression import zstd
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from PIL import Image, ImageSequence
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class EditorTest(unittest.TestCase):
+    def test_icon_distributions(self):
+        self.assertTrue((ROOT / 'Icons.luau').is_file(), 'Missing standalone icon module')
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run([sys.executable, ROOT / 'build_icons.py', folder], check=True)
+            for name in ('Icons.luau', 'Arod.luau'):
+                self.assertEqual((Path(folder) / name).read_bytes(), (ROOT / name).read_bytes(), name)
+
     def test_image_manifest(self):
         assets = ROOT / 'assets'
         images = json.loads((assets / 'manifest.json').read_text('utf8'))['images']
-        self.assertEqual(set(images), {'Ember.png', 'ThemeBanners.png', 'Lanterns.gif', 'Lanterns-Wallpaper.gif'})
+        self.assertEqual(set(images), {'Ember.png', 'ThemeBanners.png'})
+        self.assertFalse(list(assets.rglob('*.gif')))
         for filename, spec in images.items():
             with self.subTest(filename=filename):
                 path = assets / 'images' / filename
@@ -64,14 +72,7 @@ class EditorTest(unittest.TestCase):
         for key in ('ThemeBanners', 'Ember'):
             with Image.open(assets / (key + '.png')) as image:
                 self.assertEqual(pixels(value(items[key])), image.convert('RGBA').tobytes())
-        self.assertEqual(base64.b64decode(value(items['Lanterns'])), (assets / 'Lanterns.gif').read_bytes())
-        frames = items['GIF'].findall('Item')
-        with Image.open(assets / 'Lanterns-Wallpaper.gif') as image:
-            self.assertEqual(len(frames), image.n_frames)
-            for item, frame in zip(frames, ImageSequence.Iterator(image)):
-                ms, encoded = value(item).split(':', 1)
-                self.assertEqual(int(ms), frame.info['duration'])
-                self.assertEqual(pixels(encoded), frame.convert('RGBA').tobytes())
+        self.assertTrue({'Lanterns', 'GIF'}.isdisjoint(items))
 
 
 if __name__ == '__main__':

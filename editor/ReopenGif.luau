@@ -1,5 +1,5 @@
 -- Shared by the Studio-only fetcher and the editor. Never send arbitrary URLs to HttpService.
-local Gif = {maxBytes=5*1024*1024, bundled='Lanterns.gif'}
+local Gif = {maxBytes=5*1024*1024}
 
 function Gif.isLink(url)
     if type(url)~='string' or #url>1024 or url:find('[%c%s\\#]') then return false end
@@ -11,15 +11,7 @@ function Gif.isLink(url)
     return host=='i.imgur.com' or host:match('^media%d*%.giphy%.com$')~=nil or host:match('^media%d*%.tenor%.com$')~=nil
 end
 
--- Current and legacy lantern links both work offline.
-local assets='https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/'
-local bundledLinks={}
-for _,base in {assets,assets..'images/'} do
-    bundledLinks[base..Gif.bundled]=true
-    bundledLinks[base..'Lanterns-Wallpaper.gif']=true
-end
 function Gif.source(value)
-    if value==Gif.bundled or bundledLinks[value] then return Gif.bundled end
     if not Gif.isLink(value) then return nil end
     return value
 end

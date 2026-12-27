@@ -1,3 +1,4 @@
+local serviceRef = cloneref or clonereference or function(service) return service end
 local function validate(input,expected)
 	if type(input)~='string' or type(expected)~='string' or expected=='' then return false end
 	return input:match('^%s*(.-)%s*$')==expected
@@ -33,8 +34,8 @@ local function artwork(panel,colors,ui)
 	-- The lock screen must still open when Studio has no editable image memory left.
 	local canvas
 	local ok=pcall(function()
-		local enc=game:GetService('EncodingService')
-		local assets=game:GetService('AssetService')
+		local enc=serviceRef(game:GetService('EncodingService'))
+		local assets=serviceRef(game:GetService('AssetService'))
 		local ember=assert(script.Parent):FindFirstChild('Ember',true) :: StringValue
 		local packed=enc:Base64Decode(buffer.fromstring(ember.Value))
 		local pixels=enc:DecompressBuffer(packed,Enum.CompressionAlgorithm.Zstd)
@@ -217,7 +218,8 @@ local function show(parent,library,config,onUnlock,onCancel)
 	unlock.Activated:Connect(submit)
 	input.FocusLost:Connect(function(enterPressed) focus(); if enterPressed then submit() end end)
 	input.ReturnPressedFromOnScreenKeyboard:Connect(submit)
-	if parent.Enabled and game:GetService('UserInputService').PreferredInput==Enum.PreferredInput.KeyboardAndMouse then
+	local inputService=serviceRef(game:GetService('UserInputService'))
+	if parent.Enabled and inputService.PreferredInput==Enum.PreferredInput.KeyboardAndMouse then
 		task.defer(function() if not closed and input.Parent then input:CaptureFocus() end end)
 	end
 	return root

@@ -11,11 +11,18 @@ return function(lib, marker)
     assert(type(controls.notifications)=='boolean' and type(controls.volume)=='number','Missing controls')
     assert(type(controls.preferences)=='table' and controls.preferences.Background==nil,'Invalid control preferences')
     local bar=page.Parent.TitleBar
-    assert(bar.Collapse:FindFirstChild('Arrow') and bar.Collapse.Arrow.Image=='rbxassetid://6031094670','Missing minimize arrow')
+    local arrow=bar.Collapse:FindFirstChild('Arrow')
+    assert(arrow and arrow.Image=='rbxassetid://6031094670','Missing minimize arrow')
+    assert(arrow.Visible and (arrow.IsLoaded and arrow.ImageTransparency<1)~=arrow.Symbol.Visible,'Expected exactly one minimize or restore arrow')
     local logo=bar:FindFirstChild('CustomImage') or bar:FindFirstChild('Symbol')
     assert(logo and logo.Visible and logo.AbsolutePosition.X+logo.AbsoluteSize.X<=bar.TextLabel.AbsolutePosition.X,'Title icon hidden or overlapping')
-    if bar.Size.Y.Offset==27 then
-        assert(bar.TextLabel.TextFits and bar.TextLabel.AbsolutePosition.X+bar.TextLabel.AbsoluteSize.X<=bar.Collapse.AbsolutePosition.X,'Compact title overlaps the restore button')
+    if arrow.Rotation==270 then
+        local height=game:GetService('UserInputService').TouchEnabled and 52 or 40
+        assert(bar.Size.Y.Offset==height and bar.Collapse.Size.Y.Offset==height-8,'Incorrect pill sizing')
+        assert(bar.Parent.UICorner.CornerRadius==UDim.new(.5,0) and bar.BackgroundTransparency==1,'Square pill corners')
+        assert(bar.OrbitBadge.Visible and bar.Divider.Visible and not bar.Back.Visible and not bar.Forward.Visible,'Incorrect pill details')
+        assert(logo.AbsolutePosition+logo.AbsoluteSize/2==bar.OrbitBadge.AbsolutePosition+bar.OrbitBadge.AbsoluteSize/2,'Title icon off center in badge')
+        assert(bar.TextLabel.AbsolutePosition.X+bar.TextLabel.AbsoluteSize.X<=bar.Divider.AbsolutePosition.X,'Compact title overlaps the divider')
         assert(bar.Close.Visible and bar.Close.Symbol.Visible and bar.Close.Interactable,'Compact close button missing')
         assert(bar.Collapse.AbsolutePosition.X+bar.Collapse.AbsoluteSize.X<=bar.Close.AbsolutePosition.X,'Compact buttons overlap')
         assert(bar.Close.AbsolutePosition.X+bar.Close.AbsoluteSize.X<=bar.AbsolutePosition.X+bar.AbsoluteSize.X,'Close button clipped')

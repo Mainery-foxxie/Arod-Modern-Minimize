@@ -2,7 +2,8 @@
 return function(lib)
     local page=lib.Gui:FindFirstChild('ThemeSwatches',true).Parent
     local track=page.Appearance.Background.Rows.Gallery.Choices
-    local tile=track.GIF
+    local tile=track.Image
+    assert(tile.Caption.Text=='GIF','Add a custom animated GIF first')
     local pos=tile.AbsolutePosition
     local y,x=pos.Y-page.AbsolutePosition.Y,pos.X-track.AbsolutePosition.X
     assert(lib.Gui.Enabled and page.Visible and page.Appearance.Visible and lib:MotionInfo(1).Time>0,'Open Appearance and enable motion')

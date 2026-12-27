@@ -1,20 +1,16 @@
-local Run=game:GetService('RunService')
-local Gui=game:GetService('GuiService')
-local Storage=game:GetService('ReplicatedStorage')
-local Assets=game:GetService('AssetService')
-local Encoding=game:GetService('EncodingService')
+local serviceRef = cloneref or clonereference or function(service) return service end
+local Run=serviceRef(game:GetService('RunService'))
+local Gui=serviceRef(game:GetService('GuiService'))
+local Storage=serviceRef(game:GetService('ReplicatedStorage'))
+local Assets=serviceRef(game:GetService('AssetService'))
 local Gif=require(Storage:WaitForChild('ReopenGif'))
 
 local function load(ui,value,checkpoint)
     local data
     if ui.WebMedia then
-        local url=value==Gif.bundled and ui.Artwork..Gif.bundled or value
-        local bytes=ui.ResolveMedia(url,'GIF')
+        local bytes=ui.ResolveMedia(value,'GIF')
         if not bytes then return nil,'GIF unavailable' end
         return Gif.decode(bytes,checkpoint)
-    elseif value==Gif.bundled then
-        local packed=assert(script.Parent):FindFirstChild('Lanterns') :: StringValue
-        data=Encoding:Base64Decode(buffer.fromstring(packed.Value))
     else
         local fetch=Run:IsStudio() and Storage:FindFirstChild('ArodGifFetch')
         if not fetch then return nil,'GIF links need Studio' end

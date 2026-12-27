@@ -9,7 +9,7 @@ from compression import zstd
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from PIL import Image, ImageSequence
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
 BASE = 'https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/'
@@ -47,7 +47,7 @@ def pack(image):
 def build(download):
     specs = json.loads((ROOT / 'assets/manifest.json').read_text('utf8'))['images']
     images = {name: asset(name, specs[name], download) for name in
-              ('Ember.png', 'ThemeBanners.png', 'Lanterns.gif', 'Lanterns-Wallpaper.gif')}
+              ('Ember.png', 'ThemeBanners.png')}
     root = ET.Element('roblox', version='4')
     workspace = item(root, 'Workspace', 'Workspace')
     spawn = item(workspace, 'SpawnLocation', 'Spawn').find('Properties')
@@ -79,18 +79,13 @@ def build(download):
     for name in ('Ember', 'ThemeBanners'):
         with Image.open(io.BytesIO(images[name + '.png'])) as image:
             item(appearance, 'StringValue', name, value=pack(image))
-    item(appearance, 'StringValue', 'Lanterns', value=base64.b64encode(images['Lanterns.gif']).decode('ascii'))
-    with Image.open(io.BytesIO(images['Lanterns-Wallpaper.gif'])) as image:
-        movie = item(appearance, 'StringValue', 'GIF', value=f'{image.width}x{image.height}')
-        for i, frame in enumerate(ImageSequence.Iterator(image)):
-            item(movie, 'StringValue', f'GIF{i:03}', value=f"{frame.info['duration']}:{pack(frame)}")
     return ET.tostring(root, encoding='utf-8')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='New .rbxlx file; an existing file is never overwritten')
-    parser.add_argument('--from-github', action='store_true', help='Fetch just the four images from GitHub')
+    parser.add_argument('--from-github', action='store_true', help='Fetch the PNGs from GitHub')
     args = parser.parse_args()
     data = build(args.from_github)
     with args.output.open('xb') as file:

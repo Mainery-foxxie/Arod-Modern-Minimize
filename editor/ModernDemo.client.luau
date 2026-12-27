@@ -24,14 +24,17 @@ local function launcherIcon(value,colors)
 end
 launcherIcon('',Library:ThemeColors('Violet'))
 
-local http = game:GetService("HttpService")
-local players = game:GetService("Players")
+local serviceRef = cloneref or clonereference or function(service) return service end
+local http = serviceRef(game:GetService("HttpService"))
+local players = serviceRef(game:GetService("Players"))
 local player = players.LocalPlayer
-local textService = game:GetService('TextService')
-local contentProvider = game:GetService('ContentProvider')
+local textService = serviceRef(game:GetService('TextService'))
+local contentProvider = serviceRef(game:GetService('ContentProvider'))
+local run = serviceRef(game:GetService('RunService'))
+local uis = serviceRef(game:GetService('UserInputService'))
 
 local function accountAge(days)
-    if days == nil or (days == 0 and game:GetService("RunService"):IsStudio()) then return "Unavailable" end
+    if days == nil or (days == 0 and run:IsStudio()) then return "Unavailable" end
     return days..(days == 1 and " day" or " days")
 end
 
@@ -132,8 +135,7 @@ local function addProfile(configs, page)
         return curve
     end
 
-    local input = game:GetService("UserInputService")
-    local touch = input.PreferredInput == Enum.PreferredInput.Touch
+    local touch = uis.PreferredInput == Enum.PreferredInput.Touch
     local sections = configs:ButtonRow("Profile", nil, "Friends", nil)
     sections:SetIcons({'profile','friends'})
     local profileTab, friendsTab = sections.Left, sections.Right
@@ -233,7 +235,7 @@ local function addProfile(configs, page)
             return
         end
         username.Visible, userId.Visible, stars.Visible = false, false, false
-        hint.Text = input.PreferredInput == Enum.PreferredInput.Touch and "Hold text, then tap Copy." or "Press Ctrl+C or Cmd+C."
+        hint.Text = uis.PreferredInput == Enum.PreferredInput.Touch and "Hold text, then tap Copy." or "Press Ctrl+C or Cmd+C."
         value.Text, value.Visible, hint.Visible = text, true, true
         local top = value.AbsolutePosition.Y - page.AbsolutePosition.Y - 4
         if top < 0 then page.CanvasPosition = Vector2.new(0, math.max(0, page.CanvasPosition.Y + top)) end
@@ -381,7 +383,7 @@ local function addProfile(configs, page)
             obj:GetPropertyChangedSignal('Visible'):Connect(function() if not obj.Visible then hide() end end)
         end
         Library.Gui:GetPropertyChangedSignal('Enabled'):Connect(hide)
-        local blur=input.WindowFocusReleased:Connect(hide)
+        local blur=uis.WindowFocusReleased:Connect(hide)
         hardware.Destroying:Once(function() blur:Disconnect() end)
     end
     local function refreshDetails()
@@ -490,11 +492,11 @@ local function addProfile(configs, page)
         card.Visible = true
         activity.Text, friendAge.Text = "Checking…", "Unavailable"
         local peer = players:GetPlayerByUserId(id)
-        if peer and game:GetService('RunService'):IsStudio() then
+        if peer and run:IsStudio() then
             friendAge.Text = "Checking…"
             task.spawn(function()
                 local ok, days = pcall(function()
-                    local lookup = game:GetService("ReplicatedStorage"):FindFirstChild('ArodFriendAge') :: RemoteFunction
+                    local lookup = serviceRef(game:GetService("ReplicatedStorage")):FindFirstChild('ArodFriendAge') :: RemoteFunction
                     if not lookup then return nil end
                     local ageDays, retryAfter = lookup:InvokeServer(peer)
                     if retryAfter then
@@ -516,7 +518,7 @@ local function addProfile(configs, page)
         if listPosition.Y == 0 then
             page.CanvasPosition = Vector2.zero
         else
-            game:GetService("RunService").RenderStepped:Wait()
+            run.RenderStepped:Wait()
             task.wait()
             if friendsView.Parent and friendsView.Visible then page.CanvasPosition = listPosition end
         end
@@ -853,7 +855,6 @@ local function colorPicker(page,onPick,touch,popup)
     end
     panel:GetPropertyChangedSignal('AbsoluteSize'):Connect(fit)
     fit()
-    local uis=game:GetService('UserInputService')
     local move,ended,blur
     local function stop()
         if not move then return end
@@ -908,8 +909,10 @@ local function build()
         control:Set(default)
         return control
     end
-    local section = main:Section('General')
-    local notifications = section:AddToggle('Notifications', 'Show notifications for profile changes.', false, function(enabled)
+    local general = main:Section('General')
+    local preferences = main:Section('Preferences')
+    local profile = main:Section('Profile')
+    local notifications = general:AddToggle('Notifications', 'Show notifications for profile changes.', false, function(enabled)
         report("Notifications")(enabled)
         if enabled then
             Library:Notify({
@@ -923,11 +926,11 @@ local function build()
         end
     end,"bell")
     bind("notifications", notifications, false)
-    bind("volume", main:Slider("Volume", 0, 100, 50, report("Volume")), 50)
-    bind("quality", main:Dropdown("Quality", {"Low", "Medium", "High"}, report("Quality"),"monitor"), "High")
-    bind("alerts", main:Dropdown("Alerts", {"Friends", "Messages", "Events"}, report("Alerts"), "pulse", true, 2), {"Friends"})
-    bind("name", main:TextBox("Display name", "", "Type a name", report("Name")), "")
-    bind("shortcut", main:Keybind("Shortcut", Enum.KeyCode.K, report("Shortcut")), Enum.KeyCode.K)
+    bind("volume", general:AddControl(main:Slider("Volume", 0, 100, 50, report("Volume"))), 50)
+    bind("quality", preferences:AddControl(main:Dropdown("Quality", {"Low", "Medium", "High"}, report("Quality"),"monitor")), "High")
+    bind("alerts", preferences:AddControl(main:Dropdown("Alerts", {"Friends", "Messages", "Events"}, report("Alerts"), "pulse", true, 2)), {"Friends"})
+    bind("name", profile:AddControl(main:TextBox("Display name", "", "Type a name", report("Name"))), "")
+    bind("shortcut", profile:AddControl(main:Keybind("Shortcut", Enum.KeyCode.K, report("Shortcut"))), Enum.KeyCode.K)
     local switch
     local tabs = configs:ButtonRow("Config",function() switch("Config") end,
         "User Info",function() switch("User") end,
@@ -938,7 +941,7 @@ local function build()
     local page = tabRow.Parent
     local frame = page.Parent
     local colors = Library:ThemeColors()
-    local touch = game:GetService('UserInputService').PreferredInput == Enum.PreferredInput.Touch
+    local touch = uis.PreferredInput == Enum.PreferredInput.Touch
     tabRow.LayoutOrder = -1
     local function fitTabs()
         local compact = tabRow.AbsoluteSize.X < 392
@@ -1028,7 +1031,7 @@ local function build()
     -- Follow the existing theme repaint, leaving a manually entered color intact until Apply.
     local function followRainbow()
         if theme:Get()~='Rainbow' or not page.Visible or not palette.Visible or box.Text~='' or box:IsFocused() then return end
-        local focused=game:GetService('UserInputService'):GetFocusedTextBox()
+        local focused=uis:GetFocusedTextBox()
         if focused and focused:IsDescendantOf(page.ColorPicker) then return end
         local color=Library:ThemeColors().ACCENT
         preview.BackgroundColor3=color

@@ -1,10 +1,12 @@
 -- Settings for the Modern demo. Only an explicit Save updates a stored theme.
-local Http = game:GetService('HttpService')
-local Assets = game:GetService('AssetService')
-local Input = game:GetService('UserInputService')
-local Run = game:GetService('RunService')
-local Gui = game:GetService('GuiService')
-local Gif = require(game:GetService('ReplicatedStorage'):WaitForChild('ReopenGif'))
+local serviceRef = cloneref or clonereference or function(service) return service end
+local Http = serviceRef(game:GetService('HttpService'))
+local Assets = serviceRef(game:GetService('AssetService'))
+local Input = serviceRef(game:GetService('UserInputService'))
+local Run = serviceRef(game:GetService('RunService'))
+local Gui = serviceRef(game:GetService('GuiService'))
+local enc = serviceRef(game:GetService('EncodingService'))
+local Gif = require(serviceRef(game:GetService('ReplicatedStorage')):WaitForChild('ReopenGif'))
 local white = Color3.new(1,1,1)
 local offset = UDim2.fromOffset
 local full = UDim2.fromScale(1,1)
@@ -12,7 +14,7 @@ local center = Vector2.new(.5,.5)
 local fonts = {'Gotham','BuilderSans','SourceSans','Roboto','Nunito','Ubuntu','Arial','RobotoMono'}
 local fontNames,faces,aliases={},{},{}
 do
-    local service=game:GetService('TextService')
+    local service=serviceRef(game:GetService('TextService'))
     local families,listed={},{}
     local function include(family)
         if not table.find(families,family) then table.insert(families,family) end
@@ -86,11 +88,11 @@ local timing = {
 }
 local gif=script:FindFirstChild('GIF')
 local defaults = {
-    Background=gif and 'GIF' or 'Ember', Image='', Video='', PanelOpacity=10, GuiTransparency=0, BackgroundStrength=42, BackgroundBlur=0, BackgroundSaturation=200,
+    Background='None', Image='', Video='', PanelOpacity=10, GuiTransparency=0, BackgroundStrength=42, BackgroundBlur=0, BackgroundSaturation=200,
     EnableAnimations=true, AnimationSpeed=1, AnimationStyle='Snappy', ButtonSound='Off',
     MusicSource='File', MusicTrack='', MusicLibrary={}, MusicVolume=50, MusicOnlyFocused=false, MusicTitlebarVisualizer=true,
     InterfaceGrid=false, AppFont='Gotham', ColorfulIcons=true, IconColorShift=0,
-    ShowAccountProfile=false, ShowNavigationArrows=true, ReopenIconShape='Rounded', ReopenImage=Gif.bundled, WindowCornerRadius=24, WindowBorderThickness=1,
+    ShowAccountProfile=false, ShowNavigationArrows=true, ReopenIconShape='Rounded', ReopenImage='', WindowCornerRadius=24, WindowBorderThickness=1,
     BackgroundZoom=100, BackgroundX=50, BackgroundY=50, PauseWhileTyping=false, PauseWhenUnfocused=false,
     WindowOpacity=100, SolidWhenFocused=false, WindowBorderColor='', RainbowBorder=false, PanelDepth=2, NavigationStyle='Tab bar', TopBarStyle='Icon + Label', NavbarPosition='Left',
     CustomCursor=false, CursorSize=20, CursorColor='', CursorOpacity=100, CursorEffect='Glow', CursorImage='', CursorCentered=false, CursorBlurry=false,
@@ -146,7 +148,8 @@ local function valid(data, ui)
                 if type(i)~='number' or i%1~=0 or i<1 or i>#v or type(track)~='table' then return false end
                 if type(track.id)~='string' or ui.MediaId(track.id,'Audio')~=track.id or tracks[track.id] then return false end
                 if type(track.name)~='string' or #track.name>64 or not track.name:find('%S') or track.name:find('%c') then return false end
-                for field in track do if field~='name' and field~='id' then return false end end
+                if track.favorite~=nil and type(track.favorite)~='boolean' then return false end
+                for field in track do if field~='name' and field~='id' and field~='favorite' then return false end end
                 tracks[track.id]=true
             end
             if count~=#v then return false end
@@ -673,7 +676,6 @@ local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme
         local size=Vector2.new(720,300)
         local image
         if data then
-            local enc=game:GetService('EncodingService')
             local rgba=enc:DecompressBuffer(enc:Base64Decode(buffer.fromstring(data.Value)),Enum.CompressionAlgorithm.Zstd)
             image=Assets:CreateEditableImage({Size=size})
             if image then image:WritePixelsBuffer(Vector2.zero,size,rgba) end
@@ -826,7 +828,23 @@ local function themeGallery(lib,palette,theme,optionMenu,selectTheme,createTheme
     return paint,index
 end
 
-local function musicPlayer(frame,lib,prefs,status,transport)
+local function matchesTrack(track,query,favorites)
+    return (not favorites or track.favorite==true) and track.name:lower():find(query:lower(),1,true)~=nil
+end
+
+local function pickTrack(tracks,current,step)
+    local n=#tracks
+    if n==0 then return nil end
+    for i,track in tracks do
+        if track.id==current then
+            if step==0 and n>1 then step=math.random(1,n-1) end
+            return tracks[(i-1+step)%n+1].id
+        end
+    end
+    return tracks[step==0 and math.random(n) or step<0 and n or 1].id
+end
+
+local function musicPlayer(frame,lib,prefs,status,transport,mini)
     local bars=make(frame.TitleBar,'Frame','MusicVisualizer',UDim2.new(0,106,.5,-10),offset(24,20))
     bars.ZIndex,bars.Visible=13,false
     local meters={}
@@ -836,6 +854,9 @@ local function musicPlayer(frame,lib,prefs,status,transport)
         round(bar,2);meters[i]=bar
     end
     local player,analyzer,connection,activeId
+    frame.TitleBar:GetAttributeChangedSignal('Compact'):Connect(function()
+        bars.Visible=connection~=nil and not frame.TitleBar:GetAttribute('Compact')
+    end)
     local focused,wanted,failed=true,false,false
     local function stopMeter()
         if connection then connection:Disconnect();connection=nil end
@@ -851,9 +872,10 @@ local function musicPlayer(frame,lib,prefs,status,transport)
     local function meter(enabled)
         if not enabled then stopMeter();return end
         if connection then return end
-        analyzer.SpectrumEnabled,bars.Visible=true,true
+        analyzer.SpectrumEnabled,bars.Visible=true,not frame.TitleBar:GetAttribute('Compact')
         local elapsed=0
         connection=Run.Heartbeat:Connect(function(dt)
+            if not bars.Visible then return end
             elapsed+=dt
             if elapsed<1/24 then return end
             elapsed=0
@@ -875,6 +897,8 @@ local function musicPlayer(frame,lib,prefs,status,transport)
         for _,track in p.MusicLibrary do if track.id==p.MusicTrack then name=track.name;break end end
         transport.Visible=name~=nil
         transport.Toggle.Text=wanted and 'Pause' or 'Play'
+        mini.Toggle.Text=transport.Toggle.Text
+        mini.Visible=name~=nil and frame.TitleBar:GetAttribute('Compact')==true
         if not name then
             status.Text=#p.MusicLibrary==0 and 'No music added yet.' or 'Choose a saved track.'
             return
@@ -925,9 +949,12 @@ local function musicPlayer(frame,lib,prefs,status,transport)
         wanted=true
         update()
     end
-    transport.Toggle.Activated:Connect(function()
+    local function togglePlayback()
         if wanted then wanted=false;update() else play() end
-    end)
+    end
+    transport.Toggle.Activated:Connect(togglePlayback)
+    mini.Toggle.Activated:Connect(togglePlayback)
+    frame.TitleBar:GetAttributeChangedSignal('Compact'):Connect(update)
     local listeners={
         Input.WindowFocused:Connect(function() focused=true; update() end),
         Input.WindowFocusReleased:Connect(function() focused=false; update() end),
@@ -1041,7 +1068,6 @@ local function backdrop(frame,lib,prefs,hint,tiles,win,page,root)
             frames=gif:GetChildren()
             table.sort(frames,function(a,b) return a.Name<b.Name end)
         end
-        local enc=game:GetService('EncodingService')
         local delays={}
         for i,item in frames do delays[i]=math.max(20,clip and item.ms or tonumber(item.Value:match('^(%d+):')))/1000 end
         local index,remaining=1,delays[1]
@@ -1134,7 +1160,7 @@ local function backdrop(frame,lib,prefs,hint,tiles,win,page,root)
                 if not item.playback then item.playback=Run.Heartbeat:Connect(item.advance) end
             elseif item.playback then item.playback:Disconnect(); item.playback=nil end
         end
-        sync('GIF',(gif or lib.UI.WebMedia) and lib.UI.Artwork..'Lanterns-Wallpaper.gif')
+        if gif then sync('GIF','embedded') end
         sync('Image',p.Image:match('^https://') and lib.UI.MediaId(p.Image,'GIF'))
         sync('Video',p.Video:match('^https://') and p.Video)
         local video=open and inView(tiles.Video) and p.Video:match('^%d+$')
@@ -1213,7 +1239,6 @@ local function backdrop(frame,lib,prefs,hint,tiles,win,page,root)
                 end
                 canvas=assert(Assets:CreateEditableImage({Size=size}))
                 if kind=='Ember' and not linked then
-                    local enc=game:GetService('EncodingService')
                     local packed=script:FindFirstChild('Ember') :: StringValue
                     local data=enc:Base64Decode(buffer.fromstring(packed.Value))
                     pixels=enc:DecompressBuffer(data,Enum.CompressionAlgorithm.Zstd)
@@ -1270,6 +1295,9 @@ local function backdrop(frame,lib,prefs,hint,tiles,win,page,root)
     track:GetPropertyChangedSignal('AbsolutePosition'):Connect(refreshMedia)
     frame:GetPropertyChangedSignal('AbsoluteSize'):Connect(function() if prefs().BackgroundBlur>0 then effects() end end)
     round(wall,24)
+    frame.UICorner:GetPropertyChangedSignal('CornerRadius'):Connect(function()
+        wall.UICorner.CornerRadius=frame.UICorner.CornerRadius
+    end)
     return function(key)
         local p=prefs()
         if not key or key=='BackgroundZoom' or key=='BackgroundX' or key=='BackgroundY' then
@@ -1287,12 +1315,12 @@ local function backdrop(frame,lib,prefs,hint,tiles,win,page,root)
         if not key or key=='GuiTransparency' then
             local fade=p.GuiTransparency/100
             wall.GroupTransparency=fade
-            local target=.055+.945*fade
+            local target=fade
             frame:SetAttribute('GuiBackdropTransparency',target)
             if frame.Visible then lib.UI.Tween(frame,0,{BackgroundTransparency=target}) else frame.BackgroundTransparency=target end
         end
         shade.BackgroundTransparency=p.BackgroundStrength/100
-        wall.UICorner.CornerRadius=UDim.new(0,p.WindowCornerRadius)
+        wall.UICorner.CornerRadius=frame.UICorner.CornerRadius
         if not key or key=='BackgroundBlur' or key=='BackgroundSaturation' or key=='Background' then effects() else updateFocus() end
     end
 end
@@ -1321,7 +1349,7 @@ local function navigation(lib,page,main,configs,tabs,prefs,navigate)
     end
     local function titleLayout()
         local p=prefs()
-        local small=title.Size.Y.Offset==27
+        local small=title:GetAttribute('Compact')
         back.Visible,forward.Visible=not small and p.ShowNavigationArrows,not small and p.ShowNavigationArrows
         if small then return end
         local right=p.ShowNavigationArrows and 170 or 82
@@ -1544,10 +1572,6 @@ end
 
 return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local ui=lib.UI
-    if ui.WebMedia and not table.find(choices.Background,'GIF') then
-        table.insert(choices.Background,'GIF')
-        defaults.Background='GIF'
-    end
     local colors=ui.Colors
     local page=tabs.Left.Parent.Parent
     local frame=page.Parent
@@ -2011,8 +2035,6 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     for _,kind in mediaTypes do
         local tile=button(track,kind,'',UDim2.new(),offset(49,49),function()
             if kind=='Add' then custom.Visible=not custom.Visible; selectMedia(mediaKind)
-            elseif kind=='GIF' and not gif and not ui.WebMedia then
-                notify('Add a GIF','Run import_gif.py with a local GIF, then open the new place and select GIF.','WARNING')
             else custom.Visible=false; change('Background',kind) end
         end)
         local label=text(tile,'Caption',kind,offset(-4,51),offset(57,18),colors.TEXT_DIM,11)
@@ -2043,7 +2065,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         local selected=if state.Background=='Theme' and not hasArt then 'None' else state.Background
         for _,kind in mediaTypes do
             local b=tiles[kind]
-            b.Visible=if kind=='Theme' then hasArt else state[kind]~=''
+            b.Visible=if kind=='Theme' then hasArt elseif kind=='GIF' then gif~=nil else state[kind]~=''
             b.Position=offset(x,7)
             if b.Visible then x+=61 end
             b.Checkmark.Visible=kind==selected
@@ -2115,10 +2137,27 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         button(transport,'Toggle','Play',offset(8,0),UDim2.new(.5,-11,0,44)):SetAttribute('PanelFill',true)
         local remove=button(transport,'Remove','Remove',UDim2.new(.5,3,0,0),UDim2.new(.5,-11,0,44))
         remove:SetAttribute('PanelFill',true)
+        local skip=row(music,'Playback',48)
+        local mini=make(frame.TitleBar,'Frame','MiniPlayer',UDim2.new(),offset(132,32))
+        mini.AnchorPoint,mini.Visible,mini.ZIndex=Vector2.new(0,.5),false,14
+        local pause=button(mini,'Toggle','Play',offset(36,0),offset(56,32))
+        pause.ZIndex=15
         local list=stack(music,'Tracks',3)
         list.Visible=false
-        local play,refresh=musicPlayer(frame,lib,prefs,status,transport)
-        refreshMusic=refresh
+        local filters=row(list,'Filters',48)
+        local search=field(filters,'Search','Search tracks',offset(8,2),UDim2.new(1,-112,0,44))
+        local favorites=button(filters,'Favorites','☆ Favorites',UDim2.new(1,-98,0,2),offset(90,44))
+        local onlyFavorites=false
+        local play,refresh=musicPlayer(frame,lib,prefs,status,transport,mini)
+        local function syncButtons()
+            skip.Visible=#state.MusicLibrary>0
+            frame.TitleBar:SetAttribute('HasMusic',state.MusicTrack~='')
+        end
+        refreshMusic=function()
+            list.Visible=false
+            syncButtons()
+            refresh()
+        end
         local paintSource=optionMenu(mode,'MusicSource',choices.MusicSource,nil,function() return state.MusicSource end,function(v) change('MusicSource',v) end)
         local function fitMusic()
             local narrow=state.MusicSource=='URL' and source.AbsoluteSize.X<330
@@ -2131,28 +2170,51 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             local file=state.MusicSource=='File'
             choose.Visible,url.Visible,add.Visible=file,not file,not file
             list.Visible=false
-            paintSource();fitMusic();refresh()
+            paintSource();fitMusic();refreshMusic()
         end
         local function selectTrack(id)
             state.MusicTrack=id
             list.Visible=false
+            syncButtons()
             play()
         end
-        choose.Activated:Connect(function()
-            if #state.MusicLibrary==0 then
-                status.Text='Choose URL to add your first track.'
-                return
+        for i,caption in {'Previous','Shuffle','Next'} do
+            local function skipTrack()
+                local id=pickTrack(state.MusicLibrary,state.MusicTrack,i-2)
+                if id then selectTrack(id) end
             end
-            if list.Visible then list.Visible=false;return end
-            for _,v in list:GetChildren() do if v:IsA('GuiButton') then v:Destroy() end end
+            button(skip,caption,caption,UDim2.new((i-1)/3,6,0,0),UDim2.new(1/3,-12,0,44),skipTrack)
+            if i~=2 then button(mini,caption,i==1 and '‹' or '›',offset(i==1 and 0 or 96,0),offset(32,32),skipTrack).ZIndex=15 end
+        end
+        local empty=text(list,'Empty','No matching tracks',UDim2.new(),UDim2.new(1,0,0,36),colors.TEXT_DIM,12)
+        local function showTracks()
+            for _,v in list:GetChildren() do if v:GetAttribute('TrackRow') then v:Destroy() end end
+            empty.Visible=true
             for i,track in state.MusicLibrary do
-                local item=row(list,'Track'..i,44,'TextButton',colors.SURFACE2)
+                if not matchesTrack(track,search.Text,onlyFavorites) then continue end
+                empty.Visible=false
+                local item=row(list,'Track'..i,44,'Frame',colors.SURFACE2)
+                item:SetAttribute('TrackRow',true)
                 item:SetAttribute('PanelFill',true);round(item,8)
-                text(item,'NameLabel',track.name,offset(12,0),UDim2.new(1,-50,1,0),colors.TEXT,12)
-                local check=glyph(ui,item,'check',0,colors.ACCENT)
-                check.Position,check.Visible=UDim2.new(1,-30,.5,-9),state.MusicTrack==track.id
-                item.Activated:Connect(function() selectTrack(track.id) end)
+                local pick=button(item,'Select',(state.MusicTrack==track.id and '✓  ' or '')..track.name,offset(12,0),UDim2.new(1,-58,1,0),function() selectTrack(track.id) end)
+                pick.BackgroundTransparency,pick.TextXAlignment=1,Enum.TextXAlignment.Left
+                local star=button(item,'Favorite',track.favorite and '★' or '☆',UDim2.new(1,-44,0,0),offset(44,44),function()
+                    track.favorite=not track.favorite
+                    showTracks()
+                end)
+                star.BackgroundTransparency,star.TextSize=1,20
             end
+        end
+        search:GetPropertyChangedSignal('Text'):Connect(showTracks)
+        favorites.Activated:Connect(function()
+            onlyFavorites=not onlyFavorites
+            favorites.Text=onlyFavorites and '★ Favorites' or '☆ Favorites'
+            showTracks()
+        end)
+        choose.Activated:Connect(function()
+            if #state.MusicLibrary==0 then status.Text='Choose URL to add your first track.';return end
+            if list.Visible then list.Visible=false;return end
+            showTracks()
             list.Visible=true
         end)
         local function addTrack()
@@ -2176,7 +2238,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             local tracks=table.clone(state.MusicLibrary)
             for i,track in tracks do if track.id==state.MusicTrack then table.remove(tracks,i);break end end
             state.MusicLibrary,state.MusicTrack=tracks,''
-            list.Visible=false;refresh()
+            refreshMusic()
         end)
         table.insert(settings,{name='Music',path='Appearance › Music',more='audio file url choose track',target=music.Parent})
         slider(music,'MusicVolume','Volume','Adjust the music volume','sound','%')
@@ -2282,7 +2344,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
             edge.Color=input:IsFocused() and colors.ACCENT or failed and colors.DANGER or colors.BORDER
         end
         local reset=button(c,'Reset','Clear',UDim2.new(1,-74,0,2),offset(72,44),function()
-            change('ReopenImage',state.ReopenImage=='' and Gif.bundled or '')
+            change('ReopenImage','')
         end)
         reset.BackgroundTransparency=1
         reset.TextColor3=colors.ACCENT
@@ -2323,7 +2385,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         setMedia,refreshMedia=require(script.ReopenMedia)(lib,page,root,preview,launcher,refreshImage,feedback)
         render.ReopenImage=function()
             input.Text=state.ReopenImage
-            reset.Text=state.ReopenImage=='' and 'Use GIF' or 'Clear'
+            reset.Visible=state.ReopenImage~=''
             setMedia(state.ReopenImage)
         end
         onRender('ReopenIconShape',function(animate)
@@ -2798,7 +2860,7 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
     local cycle,elapsed=nil,0
     local function window()
         local radius=UDim.new(0,state.WindowCornerRadius)
-        frame.UICorner.CornerRadius=radius
+        if not frame.TitleBar:GetAttribute('Compact') then frame.UICorner.CornerRadius=radius end
         border.Thickness,border.Enabled=state.WindowBorderThickness,state.WindowBorderThickness>0
         local explicit=state.WindowBorderColor~=''
         border:SetAttribute('FixedColor',(explicit or state.RainbowBorder) and 'Color' or nil)
