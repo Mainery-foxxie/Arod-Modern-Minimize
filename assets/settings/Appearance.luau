@@ -844,7 +844,33 @@ local function pickTrack(tracks,current,step)
     return tracks[step==0 and math.random(n) or step<0 and n or 1].id
 end
 
+local function trackTime(seconds)
+    return string.format('%02d:%02d',math.floor(seconds/60),math.floor(seconds%60))
+end
+
+local function trackDetails(name)
+    local clean=name:gsub('%%20',' '):gsub('_',' '):gsub('%.%w+$',function(ext)
+        if table.find({'.ogg','.mp3','.wav'},ext:lower()) then return '' end
+        return ext
+    end)
+    local artist,title=clean:match('^(.+)%s+%-%s+(.+)$')
+    return title or clean,artist
+end
+
 local function musicPlayer(frame,lib,prefs,status,transport,mini)
+    local card=status.Parent
+    local player,analyzer,connection,activeId
+    local rail=card.Progress
+    local seek=lib.UI.Slider(rail,rail.Fill,rail.Thumb,card.Elapsed,0,1000,0,function(v)
+        if player and player.IsReady then player.TimePosition=player.TimeLength*v/1000 end
+    end,1,function(v)
+        return trackTime(player and player.IsReady and player.TimeLength*v/1000 or 0)
+    end,card:FindFirstAncestorOfClass('ScrollingFrame'))
+    local function progress()
+        local duration=player and player.IsReady and player.TimeLength or 0
+        card.Duration.Text=trackTime(duration)
+        seek:Set(duration>0 and player.TimePosition/duration*1000 or 0)
+    end
     local bars=make(frame.TitleBar,'Frame','MusicVisualizer',UDim2.new(0,106,.5,-10),offset(24,20))
     bars.ZIndex,bars.Visible=13,false
     local meters={}
@@ -853,7 +879,6 @@ local function musicPlayer(frame,lib,prefs,status,transport,mini)
         bar.AnchorPoint=Vector2.new(0,1)
         round(bar,2);meters[i]=bar
     end
-    local player,analyzer,connection,activeId
     frame.TitleBar:GetAttributeChangedSignal('Compact'):Connect(function()
         bars.Visible=connection~=nil and not frame.TitleBar:GetAttribute('Compact')
     end)
@@ -900,6 +925,11 @@ local function musicPlayer(frame,lib,prefs,status,transport,mini)
         transport.Toggle.MusicIcon.Image=lib.Icons.GetIcon(wanted and 'lucide:pause' or 'lucide:play')
         mini.Toggle.Text=transport.Toggle.Text
         mini.Visible=name~=nil and frame.TitleBar:GetAttribute('Compact')==true
+        card.Size=UDim2.new(1,0,0,name and 86 or 32)
+        card.BackgroundTransparency=name and 0 or 1
+        for _,part in {card.TrackTitle,card.Artist,card.Elapsed,card.Duration,rail} do part.Visible=name~=nil end
+        status.Position=offset(10,name and 39 or 7)
+        progress()
         if not name then
             status.Text=#p.MusicLibrary==0 and 'No music added yet.' or 'Choose a saved track.'
             return
@@ -912,10 +942,13 @@ local function musicPlayer(frame,lib,prefs,status,transport,mini)
             elseif not playing and player.IsPlaying then player:Stop() end
             meter(playing and p.MusicTitlebarVisualizer and frame.Sidebar.Visible and lib:MotionInfo(1).Time>0)
         end
+        local title,artist=trackDetails(name)
+        card.TrackTitle.Text=title
+        card.Artist.Text=artist or (p.MusicTrack:match('^%d+$') and 'Roblox audio' or 'Linked audio')
         status.Text=if failed then 'Audio unavailable. Check the ID and access.'
-            elseif not wanted then name
-            elseif paused then 'Paused while unfocused · '..name
-            elseif player.IsReady then 'Playing · '..name else 'Loading · '..name
+            elseif not wanted then (player and 'Paused' or 'Ready')
+            elseif paused then 'Paused while unfocused'
+            elseif player.IsReady then 'Playing' else 'Loading…'
     end
     local function play()
         local id=prefs().MusicTrack
@@ -932,6 +965,12 @@ local function musicPlayer(frame,lib,prefs,status,transport,mini)
                 wire.SourceInstance,wire.TargetInstance=player,dest
             end
             local request=player
+            task.spawn(function()
+                while player==request do
+                    if request.IsPlaying and card.Visible then progress() end
+                    task.wait(.1)
+                end
+            end)
             request:GetPropertyChangedSignal('IsReady'):Connect(function()
                 if player==request and not failed then update() end
             end)
@@ -2150,11 +2189,23 @@ return function(lib,configs,main,tabs,theme,navigate,formatted,colorPicker,win)
         local url=field(source,'URL',ui.WebMedia and 'Audio URL or ID' or 'Roblox audio URL or ID',offset(104,6),UDim2.new(1,-170,0,44))
         local add=button(source,'Add','Add',UDim2.new(1,-62,0,6),offset(54,44))
         add:SetAttribute('PanelFill',true)
-        local status=row(music,'Status',32,'TextLabel')
-        status.Font,status.TextSize,status.TextColor3=Enum.Font.GothamMedium,12,colors.TEXT_DIM
-        status.TextXAlignment,status.TextTruncate=Enum.TextXAlignment.Left,Enum.TextTruncate.AtEnd
-        local inset=Instance.new('UIPadding',status)
-        inset.PaddingLeft,inset.PaddingRight=UDim.new(0,12),UDim.new(0,10)
+        local card=row(music,'NowPlaying',86,'Frame',Color3.fromHex('303034'))
+        round(card,8)
+        local white=Color3.fromHex('EEEEF0')
+        local line=UDim2.new(1,-20,0,17)
+        text(card,'TrackTitle','',offset(10,5),line,white,14,true)
+        text(card,'Artist','',offset(10,23),line,white,12)
+        local status=text(card,'Status','',offset(10,39),line,Color3.fromHex('CCCCD1'),12)
+        local elapsed=make(card,'TextBox','Elapsed',offset(10,56),offset(48,24))
+        elapsed.TextEditable,elapsed.ClearTextOnFocus=false,false
+        elapsed.TextColor3,elapsed.Font,elapsed.TextSize,elapsed.TextXAlignment=white,Enum.Font.Code,14,Enum.TextXAlignment.Left
+        local duration=text(card,'Duration','00:00',UDim2.new(1,-58,0,56),offset(48,24),white,14)
+        duration.Font,duration.TextXAlignment=Enum.Font.Code,Enum.TextXAlignment.Right
+        local rail=make(card,'Frame','Progress',offset(62,66),UDim2.new(1,-124,0,4),Color3.fromHex('56565C'))
+        round(rail,2)
+        round(make(rail,'Frame','Fill',UDim2.new(),UDim2.fromScale(0,1),white),2)
+        local thumb=make(rail,'Frame','Thumb',UDim2.new(),offset(8,8),white)
+        thumb.AnchorPoint=Vector2.new(.5,.5);round(thumb,4)
         local transport=row(music,'Transport',48)
         musicAction(button(transport,'Toggle','Play',offset(8,0),UDim2.new(.5,-12,0,44)),'play',true)
         local remove=button(transport,'Remove','Remove',UDim2.new(.5,3,0,0),UDim2.new(.5,-11,0,44))

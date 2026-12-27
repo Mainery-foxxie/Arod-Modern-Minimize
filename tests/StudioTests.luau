@@ -78,7 +78,7 @@ return function(lib, gui, userPage)
 			for _,button in {source.Choose,controls.Playback.Previous,controls.Playback.Shuffle,controls.Playback.Next,controls.Transport.Toggle,controls.Transport:FindFirstChild('Remove')} do
 				test(button.Size.Y.Offset>=44 and button:FindFirstChild('MusicIcon') and button.MusicIcon.Image~='' and button:FindFirstChildOfClass('UIStroke'),'music action has an icon, border and touch target: '..button.Name)
 			end
-			test(controls.Status.Text=='No music added yet.' and not title.MusicVisualizer.Visible and not frame:FindFirstChild('MusicPlayer'),'no player, bars or song on first open')
+			test(controls.NowPlaying.Status.Text=='No music added yet.' and not controls.NowPlaying.Progress.Visible and not title.MusicVisualizer.Visible and not frame:FindFirstChild('MusicPlayer'),'no player, bars or song on first open')
 			test(controls.MusicVolume.Control.Value.Text=='50%' and controls.MusicOnlyFocused.SwitchTrack.Thumb.Position.X.Scale==0 and controls.MusicTitlebarVisualizer.SwitchTrack.Thumb.Position.X.Scale==1,'music preference defaults')
 			local musicPrefs=game.HttpService:JSONDecode(userPage.CodeEditor.Viewport.JSON.Text).preferences
 			test(musicPrefs.MusicTrack=='' and musicPrefs.MusicSource=='File' and #musicPrefs.MusicLibrary==0 and musicPrefs.MusicVolume==50 and not musicPrefs.MusicOnlyFocused and musicPrefs.MusicTitlebarVisualizer,'empty music library and defaults exported')

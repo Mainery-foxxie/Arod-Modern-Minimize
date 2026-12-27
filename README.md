@@ -78,6 +78,8 @@ The full demo includes the theme gallery, animated wallpaper, JSON editor, Music
 
 ### Music
 
+The now-playing card shows playback status and elapsed and total time. Drag the progress bar to seek. Track names in `Artist - Title.mp3` format display the artist and title separately. Other names show the audio source below the title.
+
 Use **Previous** and **Next** to move through the library. **Shuffle** picks another track once. The selected track repeats. Minimize the window to keep Previous, Play/Pause and Next in the title bar.
 
 In **File → Choose track**, search by name or tap a star to mark a favorite. **Favorites** filters the list. Export your control profile to save your stars.
