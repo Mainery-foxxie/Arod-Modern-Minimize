@@ -14,7 +14,7 @@ One client-side Luau library with two window layouts. **Modern** uses a resizabl
 In Real, paste this example to build your own window. The URL pins the library to a specific commit. Only run remote code you trust. In Roblox Studio, use [the ModuleScript setup](#use-the-standalone-library-in-studio) and keep the same window code.
 
 ```luau
-local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/5f9defcf1d210a518be793c7cabd82d84df60934/Arod.luau')))()
+local Library = assert(loadstring(game:HttpGet('https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/219728e3a7e2b0a6af3b9c7b47ec7e3d92aac8f5/Arod.luau')))()
 local Window = Library:CreateWindow({Title = 'Arod', Icon = 'orbit', Settings = true})
 local Main = Window:CreateFolder('Main', 'house')
 
@@ -37,7 +37,7 @@ Open `ArodReal.luau` in Real and run it. Select **Get Key** to copy `AROD-DEMO`,
 
 **Copy username**, **Copy ID** and **Copy JSON** use `setclipboard`. Saved and exported files can contain media links, including query strings. Remove private links before sharing a file.
 
-Use the arrow next to **×** to shrink the Modern window to a 27 px bar. Drag the bar to move it, use the arrow to restore your previous window size, or press **×** to close from either size. Tap the floating lantern GIF with the orbit logo to reopen Arod.
+Use the arrow next to **×** to shrink the Modern window to a draggable bar. Use the arrow to restore your previous window size, or press **×** to close from either size. Tap the floating orbit logo to reopen Arod.
 
 Click **General** on Main or a section heading in **Appearance** to fold its controls. Search opens the section containing the result. Hover over **Notifications** to try the tooltip.
 
@@ -56,7 +56,7 @@ For an older combined export, paste the original JSON into **JSON Editor → Imp
 
 ### Animated backgrounds
 
-In **Appearance → Background**, select **+**, paste a direct link such as the [lantern GIF](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Lanterns-Wallpaper.gif) or [Ember PNG](https://raw.githubusercontent.com/Mainery-foxxie/Arod-Modern-Minimize/main/assets/images/Ember.png), and choose **Use URL**. Arod recognizes the file type on either tab. For a Roblox ID or Roblox asset link, pick **Image** or **Video** first.
+Arod starts with a solid black background. In **Appearance → Background**, select **+**, paste a direct link to your GIF or image, and choose **Use URL**. For a Roblox ID or Roblox asset link, pick **Image** or **Video** first. Select **None** to remove the wallpaper.
 
 Animated previews play in the list, including when another wallpaper is selected. Offscreen previews pause. The selected GIF or converted video stays synchronized with the wallpaper. Enable **Animations** and turn off reduced motion to see movement.
 
@@ -77,6 +77,10 @@ Open `ArodEditor.rbxlx` in Roblox Studio, press **Play**, and enter `AROD-DEMO`.
 The full demo includes the theme gallery, animated wallpaper, JSON editor, Music panel and settings. Use the **gear → Appearance** or search for **Music**. The standalone module below contains the reusable controls for both layouts.
 
 ### Music
+
+Use **Previous** and **Next** to move through the library. **Shuffle** picks another track once. The selected track repeats. Minimize the window to keep Previous, Play/Pause and Next in the title bar.
+
+In **File → Choose file**, search by name or tap a star to mark a favorite. **Favorites** filters the list. Export your control profile to save your stars.
 
 Select **URL**, paste a Roblox audio asset ID or a Creator Store audio link that your experience has permission to play, and choose **Add**. Switch to **File → Choose file** to select from up to eight tracks in the current profile. Play, pause and remove act on the selected entry. Export the profile to keep the library between sessions. The demo contains no songs.
 
@@ -101,16 +105,19 @@ The editor download already includes `ReplicatedStorage.Arod`. Create your windo
 
 ### Collapsible sections and toggle help
 
-Create a section on a window or folder. Call `AddToggle` on the returned section to place a switch inside it. The second argument is the tooltip. Use an empty string to omit it.
+Create a section on a window or folder. Call `AddToggle` to create a switch inside it, or pass a control reference to `AddControl` to move its row into the section. Dropdown lists move with their control.
 
 ```luau
 local section = window:Section('General')
 local toggle = section:AddToggle('Toggle', 'On or off', false, function(state)
     print(state)
 end)
+local volume = section:AddControl(window:Slider('Volume', 0, 100, 50, function(value)
+    print(value)
+end))
 ```
 
-`toggle:Get()` returns the current boolean. `toggle:Set(true)` updates the switch silently. `section:SetCollapsed(true)` folds the rows and `section:SetCollapsed(false)` opens them. Switch values survive folding. Controls added directly to the window stay outside the section.
+`toggle:Get()` returns the current boolean. `toggle:Set(true)` updates the switch silently. `section:SetCollapsed(true)` folds the rows and `section:SetCollapsed(false)` opens them. Control values survive folding. Controls added directly to the window stay outside the section.
 
 ## Images and settings
 
@@ -119,13 +126,11 @@ The editor reads its artwork from [assets/images](assets/images/) and bundles it
 | File | Used for |
 | --- | --- |
 | [Ember.png](assets/images/Ember.png) | 384×264 key prompt and still background |
-| [Lanterns-Wallpaper.gif](assets/images/Lanterns-Wallpaper.gif) | 400×248 wallpaper, 50 frames |
-| [Lanterns.gif](assets/images/Lanterns.gif) | 96×60 launcher, 50 frames |
 | [ThemeBanners.png](assets/images/ThemeBanners.png) | 19 theme banners, each 180×60 |
 
 The manifest includes direct download URLs, file sizes and SHA-256 checksums. Platform icons and cursors keep their Roblox asset IDs. Other icons are drawn in Luau. Theme names and logos belong to their respective owners.
 
-The Studio demo embeds both GIFs and the PNGs, so it can start with HTTP disabled. Pasting either lantern URL from the manifest into **Reopen image** selects the bundled launcher. Other supported direct GIF links require HTTP requests enabled in a local Studio session.
+The Studio demo embeds the two PNGs and starts with HTTP disabled. Supported custom GIF links for **Reopen image** require HTTP requests enabled in a local Studio session.
 
 ## Build and verify
 
@@ -138,6 +143,6 @@ python build_real.py MyArodReal.luau
 python -m unittest discover -s tests -v
 ```
 
-The first command uses the checked-in images. The second downloads the four assets, checks their sizes and hashes, and uses the same local Luau source. The third bundles the client modules for Real. Use a new output filename for each build. The tests compare the distributed scripts to the source and check every Studio wallpaper frame and its timing. [RealTests.luau](tests/RealTests.luau) checks the unlocked Real editor, including the 19 gallery images.
+The first command uses the checked-in images. The second downloads the two PNGs and verifies their sizes and hashes. The third bundles the client modules for Real. Use a new output filename for each build. The tests compare the distributed scripts and embedded artwork to the source. Run `lune run tests/MusicTests.luau` to check playlist navigation and filtering.
 
 Pass a fresh copy of the library to [LibraryTests.luau](tests/LibraryTests.luau) to test startup, both Settings modes, theme changes and the positional API.
