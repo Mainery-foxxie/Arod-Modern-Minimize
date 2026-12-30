@@ -1,0 +1,266 @@
+{
+  "activity-play": {
+    "file": "activity-play.png",
+    "robloxId": "94691545937480"
+  },
+  "add": {
+    "file": "add.png",
+    "robloxId": "115848012059525"
+  },
+  "badge": {
+    "file": "badge.png",
+    "robloxId": "132934919276759"
+  },
+  "bell": {
+    "file": "bell.png",
+    "robloxId": "90430597599187"
+  },
+  "book": {
+    "file": "book.png",
+    "robloxId": "135216885562522"
+  },
+  "check": {
+    "file": "check.png",
+    "robloxId": "85988484160278"
+  },
+  "chevron": {
+    "file": "chevron.png",
+    "robloxId": "101987003864400"
+  },
+  "chevron-down": {
+    "file": "chevron.png",
+    "robloxId": "101987003864400"
+  },
+  "chevron-left": {
+    "file": "chevron-left.png",
+    "robloxId": "102015194189909"
+  },
+  "chevron-right": {
+    "file": "chevron-right.png",
+    "robloxId": "75541034723001"
+  },
+  "chevron-up": {
+    "file": "chevron-up.png",
+    "robloxId": "90747997504792"
+  },
+  "circle-check": {
+    "file": "circle-check.png",
+    "robloxId": "93126473641887"
+  },
+  "clock": {
+    "file": "clock.png",
+    "robloxId": "125232975704092"
+  },
+  "close": {
+    "file": "close.png",
+    "robloxId": "110518345002921"
+  },
+  "code": {
+    "file": "code.png",
+    "robloxId": "88537413946572"
+  },
+  "collapse": {
+    "file": "minus.png",
+    "robloxId": "120139548342144"
+  },
+  "configs": {
+    "file": "configs.png",
+    "robloxId": "77823810515475"
+  },
+  "copy": {
+    "file": "copy.png",
+    "robloxId": "83196921383319"
+  },
+  "copy-compact": {
+    "file": "copy-compact.png",
+    "robloxId": "114577549527358"
+  },
+  "crown": {
+    "file": "crown.png",
+    "robloxId": "104291794078869"
+  },
+  "cursor": {
+    "file": "cursor.png",
+    "robloxId": "137084898277549"
+  },
+  "dice": {
+    "file": "dice.png",
+    "robloxId": "102961555537410"
+  },
+  "edit": {
+    "file": "edit.png",
+    "robloxId": "97948907040068"
+  },
+  "export": {
+    "file": "export.png",
+    "robloxId": "123147254240635"
+  },
+  "eye": {
+    "file": "eye.png",
+    "robloxId": "120466271182681"
+  },
+  "eye-off": {
+    "file": "eye-off.png",
+    "robloxId": "70727524808590"
+  },
+  "focus": {
+    "file": "focus.png",
+    "robloxId": "71755339910929"
+  },
+  "friends": {
+    "file": "friends.png",
+    "robloxId": "91091579651888"
+  },
+  "gear": {
+    "file": "gear.png",
+    "robloxId": "131148935576500"
+  },
+  "grid": {
+    "file": "grid.png",
+    "robloxId": "98552257495214"
+  },
+  "home": {
+    "file": "home.png",
+    "robloxId": "75053979468264"
+  },
+  "house": {
+    "file": "home.png",
+    "robloxId": "75053979468264"
+  },
+  "import": {
+    "file": "import.png",
+    "robloxId": "131074778582132"
+  },
+  "info": {
+    "file": "info.png",
+    "robloxId": "128900038606074"
+  },
+  "keyboard": {
+    "file": "keyboard.png",
+    "robloxId": "109318124019110"
+  },
+  "layers": {
+    "file": "layers.png",
+    "robloxId": "118335659481857"
+  },
+  "lock": {
+    "file": "lock.png",
+    "robloxId": "122451944978367"
+  },
+  "minus": {
+    "file": "minus.png",
+    "robloxId": "120139548342144"
+  },
+  "monitor": {
+    "file": "monitor.png",
+    "robloxId": "85414520165728"
+  },
+  "music": {
+    "file": "music.png",
+    "robloxId": "119237027631548"
+  },
+  "navbar": {
+    "file": "navbar.png",
+    "robloxId": "92065234344142"
+  },
+  "navbar-bottom": {
+    "file": "navbar-bottom.png",
+    "robloxId": "107982257002957"
+  },
+  "navbar-left": {
+    "file": "navbar.png",
+    "robloxId": "92065234344142"
+  },
+  "navbar-right": {
+    "file": "navbar-right.png",
+    "robloxId": "134718514276613"
+  },
+  "navbar-top": {
+    "file": "navbar-top.png",
+    "robloxId": "118740262872397"
+  },
+  "orbit": {
+    "file": "orbit.png",
+    "robloxId": "136231305583763"
+  },
+  "palette": {
+    "file": "palette.png",
+    "robloxId": "100186756638497"
+  },
+  "pencil": {
+    "file": "pencil.png",
+    "robloxId": "129452886090345"
+  },
+  "photo": {
+    "file": "photo.png",
+    "robloxId": "136081296221877"
+  },
+  "pipette": {
+    "file": "pipette.png",
+    "robloxId": "94794589798884"
+  },
+  "prism": {
+    "file": "prism.png",
+    "robloxId": "75036097115232"
+  },
+  "profile": {
+    "file": "profile.png",
+    "robloxId": "135860506046691"
+  },
+  "pulse": {
+    "file": "pulse.png",
+    "robloxId": "110038035099511"
+  },
+  "refresh-cw": {
+    "file": "refresh-cw.png",
+    "robloxId": "94902667756959"
+  },
+  "reset": {
+    "file": "reset.png",
+    "robloxId": "134852176415039"
+  },
+  "resize-grip": {
+    "file": "resize-grip.png",
+    "robloxId": "72343172510705"
+  },
+  "save": {
+    "file": "save.png",
+    "robloxId": "112004775562309"
+  },
+  "search": {
+    "file": "search.png",
+    "robloxId": "96025167210201"
+  },
+  "settings": {
+    "file": "settings.png",
+    "robloxId": "112872848418964"
+  },
+  "shield-check": {
+    "file": "shield-check.png",
+    "robloxId": "126589615396335"
+  },
+  "sound": {
+    "file": "sound.png",
+    "robloxId": "92969857789811"
+  },
+  "spark": {
+    "file": "spark.png",
+    "robloxId": "88949523835122"
+  },
+  "sun": {
+    "file": "sun.png",
+    "robloxId": "137972613268688"
+  },
+  "trash": {
+    "file": "trash.png",
+    "robloxId": "104011549412187"
+  },
+  "user": {
+    "file": "user.png",
+    "robloxId": "80970939609084"
+  },
+  "zap": {
+    "file": "zap.png",
+    "robloxId": "90172103266473"
+  }
+}
